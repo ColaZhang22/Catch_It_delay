@@ -5,6 +5,7 @@ import math
 import time
 import torch
 import torch.distributed as dist
+import imageio
 
 import wandb
 

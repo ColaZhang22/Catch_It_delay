@@ -304,9 +304,10 @@ class DcmmVecEnv(gym.Env):
         self.k_act = DcmmCfg.k_act
 
         # KEZHANG: Delay Buffer Params (Delay Model Params)
-        self.obs_delay_max = 5       # 最大延迟步数(覆盖最坏jitter)
+        self.obs_delay_max = 10       # 最大延迟步数(覆盖最坏jitter)
         self.object_obs_buffer = DynamicDelayBuffer(maxlen=self.obs_delay_max + 1)
         self.cur_obs_delay = 0
+        self.video_writer = None
 
     def set_object_eval(self):
         self.object_train = False
@@ -956,9 +957,19 @@ class DcmmVecEnv(gym.Env):
                 img = self.mujoco_renderer.render(
                     self.render_mode, camera_name = camera_name
                 )
-                if self.imshow_cam and self.render_mode == "rgb_array":
-                    cv.imshow(camera_name, cv.cvtColor(img, cv.COLOR_BGR2RGB))
-                    cv.waitKey(1)
+                if self.render_mode == "rgb_array":
+                    if self.video_writer is None:
+                        import imageio
+                        self.video_writer = imageio.get_writer(
+                            "test_video.mp4", fps=int(self.fps)
+                        )
+                    if camera_name == self.camera_name[0]:
+                        self.video_writer.append_data(img.astype(np.uint8))
+                    if self.imshow_cam:
+                        cv.imshow(camera_name, cv.cvtColor(img, cv.COLOR_BGR2RGB))
+                        cv.waitKey(1)
+                    # cv.imshow(camera_name, cv.cvtColor(img, cv.COLOR_BGR2RGB))
+                    # cv.waitKey(1)
                 # Converts the depth array valued from 0-1 to real meters
                 elif self.render_mode == "depth_array":
                     img = self.Dcmm.depth_2_meters(img)
@@ -994,6 +1005,10 @@ class DcmmVecEnv(gym.Env):
         return imgs
 
     def close(self):
+        # KEZHANG: Close the video writer
+        if self.video_writer is not None:
+            self.video_writer.close()
+            self.video_writer = None
         if self.mujoco_renderer is not None:
             self.mujoco_renderer.close()
         if self.Dcmm.viewer != None: self.Dcmm.viewer.close()
