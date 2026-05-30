@@ -5,8 +5,12 @@ All Rights Reserved
 ABOUT: this file constains the RL environment for the DCMM task
 """
 import os, sys
+sys.path.append(os.path.abspath('../../'))
+print("[DEBUG] appended sys.path:", os.path.abspath('../../'))
 sys.path.append(os.path.abspath('../'))
+print("[DEBUG] appended sys.path:", os.path.abspath('../'))
 sys.path.append(os.path.abspath('./gym_dcmm/'))
+print("[DEBUG] appended sys.path:", os.path.abspath('./gym_dcmm/'))
 import argparse
 import math
 print(os.getcwd())
@@ -299,6 +303,11 @@ class DcmmVecEnv(gym.Env):
         self.k_obs_object = DcmmCfg.k_obs_object
         self.k_act = DcmmCfg.k_act
 
+        # KEZHANG: Delay Buffer Params (Delay Model Params)
+        self.obs_delay_max = 5       # 最大延迟步数(覆盖最坏jitter)
+        self.object_obs_buffer = DynamicDelayBuffer(maxlen=self.obs_delay_max + 1)
+        self.cur_obs_delay = 0
+
     def set_object_eval(self):
         self.object_train = False
 
@@ -568,6 +577,12 @@ class DcmmVecEnv(gym.Env):
         self.Dcmm.drive_pid.reset(self.k_drive*(DcmmCfg.k_drive[1]-DcmmCfg.k_drive[0])+DcmmCfg.k_drive[0])
         self.Dcmm.hand_pid.reset(self.k_hand[0]*(DcmmCfg.k_hand[1]-DcmmCfg.k_hand[0])+DcmmCfg.k_hand[0])
     
+    # KEZHANG: Sample the Observation Delay Steps
+    def _sample_obs_delay_steps(self):
+        # delay_ms = DcmmCfg.cam_mean_delay + np.random.uniform(-DcmmCfg.cam_jitter, DcmmCfg.cam_jitter)
+        # delay_ms = max(0.0, delay_ms)            # Handle negative delay
+        return np.random.randint(0, self.obs_delay_max + 1) 
+
     def random_delay(self):
         # Random the Delay Buffer Params in DCMM
         self.action_buffer["base"].set_maxlen(np.random.choice(DcmmCfg.act_delay['base']))
@@ -610,6 +625,11 @@ class DcmmVecEnv(gym.Env):
         mujoco.mj_forward(self.Dcmm.model_arm, self.Dcmm.data_arm)
 
     def reset(self):
+
+        # KEZHANG: Reset the Delay Buffer
+        self.object_obs_buffer.clear()
+        self.cur_obs_delay = 0
+
         # Reset the basic simulation
         self._reset_simulation()
         self.init_ctrl = True
@@ -851,8 +871,19 @@ class DcmmVecEnv(gym.Env):
                 self.stage = "grasping"
             elif info['ee_distance'] >= DcmmCfg.distance_thresh and self.stage == "grasping":
                 self.terminated = True
+
+        # KEZHANG: Simulate the Delay Model
+        self.object_obs_buffer.append(copy.deepcopy(obs["object"]))
+        self.cur_obs_delay = self._sample_obs_delay_steps()          # step-level抖动
+        idx = max(0, len(self.object_obs_buffer.buffer) - 1 - self.cur_obs_delay)
+        delayed_object = self.object_obs_buffer.buffer[idx]
+        
         # Design the reward function
         reward = self.compute_reward(obs, info, action)
+
+        # KEZHANG 返回给 policy 的是【延迟后】的视觉观测
+        obs["object"] = delayed_object
+
         self.info["base_distance"] = info["base_distance"]
         self.info["ee_distance"] = info["ee_distance"]
         # Rendering

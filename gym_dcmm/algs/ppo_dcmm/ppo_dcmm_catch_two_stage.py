@@ -1,3 +1,4 @@
+from re import S
 import os, sys
 sys.path.append(os.path.abspath('../gym_dcmm'))
 import math
@@ -544,16 +545,22 @@ class PPO_Catch_TwoStage(object):
         self.obs = {'obs': self.obs2tensor(reset_obs)}
         self.test_steps = self.batch_size
 
-        while self.test_steps < self.max_test_steps:
+        self.test_episodes = 0
+        self.max_test_episodes = self.ppo_config['test_num_episodes'] 
+        
+        while self.test_episodes < self.max_test_episodes:
             self.play_test_steps()
             self.storage.data_dict = None
             mean_rewards = self.episode_test_rewards.get_mean()
             mean_lengths = self.episode_test_lengths.get_mean()
             mean_success = self.episode_test_success.get_mean()
+            print("## Current Test Episode %d and Max Test Episodes %d ##" % (self.test_episodes, self.max_test_episodes))
             print("## Sample Length %d ##" % len(self.episode_test_rewards))
+            # print("test_steps: ", self.test_steps)
             print("mean_rewards: ", mean_rewards)
             print("mean_lengths: ", mean_lengths)
             print("mean_success: ", mean_success)
+            self.test_episodes += 1
             # wandb.log({
             #     'metrics/episode_test_rewards': mean_rewards,
             #     'metrics/episode_test_lengths': mean_lengths,
