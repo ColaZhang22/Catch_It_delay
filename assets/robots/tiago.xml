@@ -1,0 +1,70 @@
+<robot name="tiago" source="pal_tiago/tiago.xml">
+    <asset>
+        <mesh file="tiago/sick_tim551.stl" name="tiago_sick_tim551" inertia="shell"/>
+        <mesh file="tiago/srf05.stl" name="tiago_srf05" inertia="shell"/>
+        <mesh file="tiago/base.stl" name="tiago_base" inertia="shell"/>
+        <mesh file="tiago/base_ring.stl" name="tiago_base_ring" inertia="shell"/>
+        <mesh file="tiago/antenna.stl" name="tiago_antenna" inertia="shell"/>
+        <mesh file="tiago/wheel.stl" name="tiago_wheel" inertia="shell"/>
+        <mesh file="tiago/caster_1.stl" name="tiago_caster_1" inertia="shell"/>
+        <mesh file="tiago/caster_2.stl" name="tiago_caster_2" inertia="shell"/>
+        <mesh file="tiago/torso_fix.stl" name="tiago_torso_fix" inertia="shell"/>
+        <mesh file="tiago/torso_lift_with_arm.stl" name="tiago_torso_lift_with_arm" inertia="shell"/>
+        <mesh file="tiago/head_1.stl" name="tiago_head_1" inertia="shell"/>
+        <mesh file="tiago/head_2.stl" name="tiago_head_2" inertia="shell"/>
+        <mesh file="tiago/arm_1.stl" name="tiago_arm_1" inertia="shell"/>
+        <mesh file="tiago/arm_2.stl" name="tiago_arm_2" inertia="shell"/>
+        <mesh file="tiago/arm_3.stl" name="tiago_arm_3" inertia="shell"/>
+        <mesh file="tiago/arm_4.stl" name="tiago_arm_4" inertia="shell"/>
+        <mesh file="tiago/arm_5-wrist-2017.stl" name="tiago_arm_5-wrist-2017" inertia="shell"/>
+        <mesh file="tiago/arm_6-wrist-2017.stl" name="tiago_arm_6-wrist-2017" inertia="shell"/>
+        <mesh file="tiago/gripper_link.stl" name="tiago_gripper_link" inertia="shell"/>
+        <mesh name="tiago_gripper_right_finger_link" file="tiago/gripper_finger_link.stl" scale="-1 -1 1" inertia="shell"/>
+        <mesh name="tiago_gripper_left_finger_link" file="tiago/gripper_finger_link.stl" inertia="shell"/>
+        <material name="tiago_black" rgba="0.3 0.3 0.3 1" emission="0.2"/>
+        <material name="tiago_gray10" rgba="0.3 0.3 0.3 1" emission="0.2"/>
+        <material name="tiago_gray70" rgba="0.7 0.7 0.7 1" emission="0.2"/>
+        <material name="tiago_mercury" rgba="0.9 0.9 0.9 1" emission="0.2"/>
+        <material name="tiago_white" rgba="1 1 1 1" emission="0.2"/>
+        <material name="tiago_orange" rgba="1 0.487 0.3 1" emission="0.2"/>
+    </asset>
+    <bodies>
+        <body name="act_amr" mocap="true" pos="0 0 0">
+            <geom material="tiago_white" mesh="tiago_base" pos="0 0 0.0985" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_gray10" mesh="tiago_sick_tim551" pos="0.202 0 0.0945" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_gray10" mesh="tiago_srf05" pos="-0.183 0.183 0.2715" quat="0.382683 0 0 0.92388" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_gray10" mesh="tiago_srf05" pos="-0.259 0 0.2715" quat="0 0 0 1" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_gray10" mesh="tiago_srf05" pos="-0.183 -0.183 0.2715" quat="-0.382683 0 0 0.92388" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_black" mesh="tiago_antenna" pos="-0.201 0.1062 0.2935" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_black" mesh="tiago_antenna" pos="-0.201 -0.1062 0.2935" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_mercury" mesh="tiago_torso_fix" pos="-0.062 0 0.2915" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_gray10" pos="-0.062 0 0.5685" quat="1 0 0 0" size="0.09 0.1 0.275" type="box" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_orange" mesh="tiago_base_ring" pos="0 0 0.13" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_gray10" mesh="tiago_wheel" pos="0 -0.2022 0.0985" quat="0.707107 -0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_gray10" mesh="tiago_wheel" pos="0 0.2022 0.0985" quat="-0.707107 -0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_gray70" mesh="tiago_caster_1" pos="0.1695 -0.102 0.065" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_gray10" mesh="tiago_caster_2" pos="0.1535 -0.102 0.025" quat="0.707107 -0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_gray70" mesh="tiago_caster_1" pos="0.1695 0.102 0.065" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_gray10" mesh="tiago_caster_2" pos="0.1535 0.102 0.025" quat="0.707107 -0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_gray70" mesh="tiago_caster_1" pos="-0.1735 -0.102 0.065" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_gray10" mesh="tiago_caster_2" pos="-0.1895 -0.102 0.025" quat="0.707107 -0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_gray70" mesh="tiago_caster_1" pos="-0.1735 0.102 0.065" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_gray10" mesh="tiago_caster_2" pos="-0.1895 0.102 0.025" quat="0.707107 -0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_white" mesh="tiago_torso_lift_with_arm" pos="-0.062 0 0.8885" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_white" mesh="tiago_head_1" pos="0.12 0 0.8885" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_white" mesh="tiago_head_2" pos="0.125 0 0.9865" quat="0.707107 0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_white" mesh="tiago_arm_1" pos="0.09305 0.014 0.7375" quat="0.707107 0 0 -0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_gray10" mesh="tiago_arm_2" pos="0.11255 -0.111 0.7065" quat="0.5 0.5 -0.5 -0.5" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_gray10" mesh="tiago_arm_3" pos="0.11405 -0.2005 0.7065" quat="0.5 -0.5 -0.5 -0.5" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_gray10" mesh="tiago_arm_4" pos="0.08705 -0.4225 0.6865" quat="-0.5 -0.5 -0.5 -0.5" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_mercury" mesh="tiago_arm_5-wrist-2017" pos="0.11405 -0.5845 0.7065" quat="-0.707107 -0.707107 5.55112e-17 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_mercury" mesh="tiago_arm_6-wrist-2017" pos="0.11405 -0.7345 0.7065" quat="-0.707107 -8.32667e-17 -2.77556e-17 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_mercury" pos="0.11405 -0.7815 0.7065" quat="0.5 0.5 0.5 -0.5" size="0.005 0.0025" type="cylinder" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_mercury" pos="0.11405 -0.78835 0.7065" quat="0.707107 0.707107 -5.55112e-17 5.55112e-17" size="0.0225 0.00785" type="cylinder" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_gray10" pos="0.11405 -0.80107 0.7065" quat="0.5 0.5 0.5 -0.5" size="0.025 0.004875" type="cylinder" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_white" mesh="tiago_gripper_link" pos="0.11405 -0.81107 0.7065" quat="-0.5 0.5 -0.5 -0.5" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_black" mesh="tiago_gripper_right_finger_link" pos="0.11405 -0.81107 0.7065" quat="0.499977 -0.499977 -0.500023 -0.500023" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="tiago_black" mesh="tiago_gripper_left_finger_link" pos="0.11405 -0.81107 0.7065" quat="0.499977 -0.499977 -0.500023 -0.500023" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+        </body>
+    </bodies>
+</robot>

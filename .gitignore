@@ -1,5 +1,90 @@
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
 __pycache__/
-gym_dcmm.egg-info/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# ---------------------------------------------------------------------------
+# Logs
+# ---------------------------------------------------------------------------
 MUJOCO_LOG.TXT
+*.log
+nohup.out
+slurm-*.out
+
+# ---------------------------------------------------------------------------
+# Anything a run produces: checkpoints, metrics, eval JSON, plots, rollouts.
+# All experiment output is written under outputs/, so this one rule covers
+# the eval results as well.
+# ---------------------------------------------------------------------------
 /outputs/
-**.log
+/runs/
+/logs/
+/wandb/
+/checkpoints/
+/data/
+/cache/
+
+# trained weights -- the two frozen teachers are tracked on purpose, everything
+# else is produced by training and does not belong in the repo
+*.pth
+*.pt
+*.ckpt
+!assets/models/catch_two_stage.pth
+!assets/models/track.pth
+
+# raw arrays / datasets
+*.npz
+*.npy
+*.pkl
+*.h5
+*.hdf5
+*.tfrecord
+
+# ---------------------------------------------------------------------------
+# Demo recordings and screen captures
+# ---------------------------------------------------------------------------
+*.mp4
+*.mkv
+*.mov
+*.avi
+*.webm
+/*.gif
+viewer_video*
+test_video*
+delay[0-9]*.mp4
+
+# ---------------------------------------------------------------------------
+# LaTeX build products (the sources and figures are tracked)
+# ---------------------------------------------------------------------------
+*.aux
+*.bbl
+*.blg
+*.brf
+*.fdb_latexmk
+*.fls
+*.lof
+*.lot
+*.out
+*.synctex.gz
+*.toc
+*.nav
+*.snm
+*.vrb
+*.spl
+*.run.xml
+*.bcf
+
+# ---------------------------------------------------------------------------
+# Editor / OS
+# ---------------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/

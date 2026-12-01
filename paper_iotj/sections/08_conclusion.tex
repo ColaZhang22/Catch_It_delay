@@ -1,0 +1,30 @@
+%==============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+%==============================================================================
+
+This article presented an uplink-only edge--cloud system for robotic catching
+in which the control policy runs on a remote server. On the robot, a small
+selector ranks the image patches in every frame, and a threshold on the
+cumulative mass sets how many raw RGB-D patches are sent. Since the selector is
+trained on pixel shares, this threshold is, at the optimum of the training
+loss, a lower bound on the expected fraction of the object that reaches the
+server, and the entropy bound of
+Corollary~\ref{cor:budget} explains why a fixed number of patches is
+insufficient for frames with high entropy. The server combines a measurement
+network for variable-size patch sets with a physics-based filter, which also
+compensates for the uplink delay. In the closed-loop experiments, the payload
+was reduced by a factor of 107 relative to the full frame with no
+statistically detectable change in the success rate, and the fixed one-patch
+budget was the only selector configuration significantly worse than full-frame
+transmission (8.3 points over three runs). A fixed-delay sweep showed that
+prediction removes most of the delay error once the throw has been observed,
+and that the remaining position error is concentrated in the blind interval
+after release and around contact. When the payload sets the delay, a full frame
+no longer fits into one control period below about 50~Mb/s, and the success
+rate of full-frame transmission fell by 20 points at 50~Mb/s. With its patch
+cap set from the capacity, the proposed system kept its success rate on a link
+one hundred times slower. In future work, we will evaluate the system on
+hardware with real depth noise, test it on links with jitter, packet loss and
+time-varying capacity, and reduce the remaining gap at contact by fine-tuning
+on closed-loop data.

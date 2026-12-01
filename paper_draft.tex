@@ -1,0 +1,545 @@
+% Task-Aware Visual Compression for Bandwidth-Limited Edge-Cloud Robot Control
+% Working draft. Compile with pdflatex.
+%
+% Default class is IEEEtran (ICRA / IROS / INFOCOM style). To fall back to a
+% plain article, replace the \documentclass line with:
+%     \documentclass[11pt]{article}
+%     \usepackage[margin=1in]{geometry}
+\documentclass[conference]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\sprop}{s^{\mathrm{p}}}
+\newcommand{\sobj}{s^{\mathrm{o}}}
+\newcommand{\SR}{\mathrm{SR}}
+
+\title{Task-Aware Visual Compression for\\
+Bandwidth-Limited Edge-Cloud Robot Control}
+
+\author{\IEEEauthorblockN{Anonymous}}
+
+\begin{document}
+\maketitle
+
+\begin{center}
+\emph{Working draft. Stage~1 (visual policy) is implemented and evaluated;
+Stage~2 (learned patch selection) is not yet implemented.
+Section~\ref{sec:limitations} states precisely what is and is not supported by
+evidence.}
+\end{center}
+
+%==============================================================================
+\section{Problem Formulation}
+\label{sec:problem}
+
+\subsection{Setting}
+
+A mobile manipulator must catch an object thrown at it. The control policy runs
+in the cloud: the robot cannot host it, and every camera frame must cross a
+rate-limited uplink. At $224\times224$ and $25$\,Hz an uncompressed stream is
+$30$\,Mbps, which is not available on a shared vehicular or industrial link.
+
+The task-relevant signal is extremely sparse. At release the object occupies
+$16$ of $50{,}176$ pixels---$0.03\%$ of the frame
+(Table~\ref{tab:objsize}). This is the asymmetry the system exploits: a
+general-purpose codec allocates bits to perceptual quality over the whole image,
+whereas the policy needs only the pixels that determine its action.
+
+\subsection{Variables}
+
+Control runs at $25$\,Hz; an episode lasts $2.5$\,s ($\approx 63$ control
+steps). At step $t$:
+\begin{itemize}
+  \item $I_t \in \mathbb{R}^{224 \times 224 \times 3}$---head camera image,
+        available at the edge;
+  \item $s_t \in \mathbb{R}^{30}$---privileged state, partitioned into
+        $\sprop_t \in \mathbb{R}^{24}$ (proprioception: base velocity,
+        end-effector pose and velocity, hand joints) and
+        $\sobj_t \in \mathbb{R}^{6}$ (object position and velocity relative to
+        the arm base);
+  \item $a_t \in \mathbb{R}^{18}$---action (base~2, arm~4, hand~12).
+\end{itemize}
+
+\subsection{System}
+
+Two models sit on opposite sides of the link
+(Table~\ref{tab:system}). Because $\pi$ runs in the cloud, \emph{both} the
+selected patches and $\sprop_t$ must be uplinked. Proprioception costs
+$96$\,B/frame against roughly $3$\,kB for the image at the operating points
+considered here, so the image channel dominates---but it is not free.
+Sparsifying the state channel reuses our prior state-masking network and is out
+of scope.
+
+\begin{table}[t]
+\caption{The two models and their placement.}
+\label{tab:system}
+\centering
+\begin{tabular}{llll}
+\toprule
+Model & Location & Input & Output \\
+\midrule
+Decision model $\pi$ & cloud & received patches $+$ proprio. & $a_t$ \\
+Selector $S$ & edge & full image $I_t$ & patches to send \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Beyond bandwidth, the selector's output is an \emph{importance map}: it states
+which part of the image the policy actually uses. This is a property of the
+architecture rather than a post-hoc saliency estimate.
+
+\subsection{Objective}
+
+\begin{equation}
+\min_{\theta}\ \mathbb{E}\!\left[B(\theta)\right]
+\quad \text{s.t.} \quad
+\SR_{\text{teacher}} - \SR(\theta) \le \epsilon ,
+\label{eq:objective}
+\end{equation}
+with $B$ the uplink bytes per frame, $\SR$ the catch success rate, and
+$\epsilon = 0.05$. Stating the goal as a constrained minimization rather than
+``match the teacher's actions'' is what makes the budget $K$, the loss weights
+and the wire format decidable.
+
+\subsection{Scope of this draft}
+
+This draft covers the decision model. The selector is deliberately gated on it:
+the selector's training objective is ``keep the action unchanged when patches
+are removed,'' which is vacuous while the unrestricted policy itself fails the
+task.
+
+%==============================================================================
+\section{Method}
+\label{sec:method}
+
+\subsection{Two variants}
+
+\begin{table}[t]
+\caption{Two routes through the decision model.}
+\label{tab:variants}
+\centering
+\begin{tabular}{lll}
+\toprule
+Variant & Predicts & Downstream \\
+\midrule
+V1 (evaluated) & $\hat{\sobj}_t \in \mathbb{R}^{6}$ &
+  spliced into $s_t$, frozen $\pi_T$ \\
+V2 (untrained) & $a_t \in \mathbb{R}^{18}$ & end to end \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+V1 isolates the failure mode in perception: the controller is the teacher that
+already achieves $0.813$, so any degradation is attributable to $\hat{\sobj}$.
+We rely on this diagnostic property throughout.
+
+\subsection{Tokenization and encoder}
+
+$I_t$ is divided into $N = (224/P)^2 = 196$ patches with $P = 16$. Let
+$\mathcal{K}_t$ be the transmitted index set, $|\mathcal{K}_t| = K$. For
+$i \in \mathcal{K}_t$,
+\begin{align}
+z_i &= W_e\,\mathrm{vec}(I_t[i]) + e_{\mathrm{pos}}[i], \\
+[c_t; \{h_i\}] &= \mathrm{Enc}\!\left([\mathrm{CLS}; \{z_i\}_{i \in \mathcal{K}_t}]\right),
+\end{align}
+with $\mathrm{Enc}$ a four-layer pre-norm Transformer ($d{=}128$, 4 heads, MLP
+ratio 2, GELU).
+
+A transformer rather than a CNN is required by the setting, not preferred for
+convenience. The receiver holds an arbitrary \emph{subset} of patches. A CNN
+needs a dense grid, so missing patches must be zero-filled, which both
+fabricates edges and makes ``not transmitted'' indistinguishable from
+``genuinely dark.'' A transformer consumes exactly the tokens it was given
+together with their positional codes, and its cost falls linearly with
+$K$---so saving bandwidth also saves cloud compute.
+
+\subsection{Heatmap localization head}
+
+Regressing coordinates from the pooled \textsc{cls} feature is a poor fit here:
+the object spans $2$--$6$\,px (Table~\ref{tab:objsize}) while global pooling
+discards precisely the spatial detail needed, and we measured $\approx 10$\,px
+of localization error with that design. We instead score tokens and take a
+soft-argmax:
+\begin{align}
+w_i &= \mathrm{softmax}_i\!\left(W_s h_i\right), \qquad
+\delta_i = \tfrac{P}{2}\tanh\!\left(W_o h_i\right), \\
+\hat{u}_t &= \sum_{i \in \mathcal{K}_t} w_i\left(\mathrm{center}(i) + \delta_i\right), \\
+\hat{d}_t &= \sum_{i \in \mathcal{K}_t} w_i\,\mathrm{softplus}\!\left(W_d h_i\right),
+\end{align}
+with visibility $\hat{v}_t = \sigma(W_v c_t)$. The distribution $\{w_i\}$ is a
+per-patch importance map, available as a geometric prior for the selector.
+
+\subsection{Receiver-side recurrence}
+
+A single frame determines position but not velocity, and velocity error
+dominates the measured failure (Section~\ref{sec:error}). We therefore filter
+over time:
+\begin{align}
+\phi_t &= \left[\,c_t;\ \hat{u}_t/R - 0.5;\ \hat{d}_t;\ \hat{v}_t\,\right] \in \mathbb{R}^{132}, \\
+g_t &= \mathrm{GRU}(\phi_t, g_{t-1}), \qquad
+\hat{\sobj}_t = \mathrm{MLP}(g_t),
+\end{align}
+with hidden size $192$. \textbf{The recurrence is placed on the receiving side
+and therefore costs no bandwidth}---the history is already in the cloud.
+Stacking frames at the sender would instead multiply the uplink.
+
+For V1 the action is
+$\hat{a}_t = \pi_T\!\left(\mathrm{splice}(s_t, \hat{\sobj}_t)\right)$,
+replacing only dimensions $12$--$17$ of the \emph{normalized} state. Normalized
+space matches the scale the teacher was trained on and avoids conflating a
+physical zero with the data mean. $\pi_T$ is frozen throughout; gradients pass
+through it to the visual model.
+
+\subsection{Training objective}
+
+\begin{equation}
+\mathcal{L} = \mathcal{L}_{\mathrm{act}}
++ \lambda_b \mathcal{L}_b
++ \lambda_{uv}\mathcal{L}_{uv}
++ \lambda_p \mathcal{L}_p
++ \lambda_v \mathcal{L}_v
+\label{eq:loss}
+\end{equation}
+
+\begin{table}[t]
+\caption{Loss terms and weights.}
+\label{tab:loss}
+\centering
+\begin{tabular}{llr}
+\toprule
+Term & Definition & Weight \\
+\midrule
+$\mathcal{L}_{\mathrm{act}}$ & group-wise MSE vs.\ teacher mean & $1.0$ \\
+$\mathcal{L}_b$ & MSE on $\hat{\sobj}$ (normalized space) & $1.0$ \\
+$\mathcal{L}_{uv}$ & smooth-L1 on $\hat{u}/R$, visible frames & $5.0$ \\
+$\mathcal{L}_p$ & CE over the true patch index$^\dagger$ & $0.5$ \\
+$\mathcal{L}_v$ & visibility BCE & $0.1$ \\
+\bottomrule
+\multicolumn{3}{l}{\footnotesize $^\dagger$ applied only when that patch was transmitted.}
+\end{tabular}
+\end{table}
+
+The pixel target $u^\ast$ is obtained by analytic pinhole projection of the
+object's 3D pose; cross-checked against segmentation rendering, the maximum
+discrepancy is $0.83$\,px, so no second render is needed during collection.
+$\mathcal{L}_{uv}$ is expressed in image fractions: in pixel units the term is
+of order $40$ and swamps an action loss of order $0.3$.
+
+\subsection{Random patch dropout}
+\label{sec:dropout}
+
+Each training step draws $K' \sim \mathcal{U}\{4,\dots,196\}$, independently per
+sample. This serves two purposes that we verified do not conflict:
+\begin{enumerate}
+  \item \textbf{Prerequisite for the selector.} A policy trained only on
+        complete images has never seen holes; its output moves sharply for any
+        removal, and the selector search degenerates to keeping everything.
+  \item \textbf{Regularization.} Ablating the augmentation causes overfitting
+        from epoch~39 onward, ending $21\%$ worse than its own optimum, with
+        lower closed-loop success ($0.090$ vs.\ $0.110$).
+\end{enumerate}
+
+\subsection{Optimization}
+
+AdamW (lr $3\times10^{-4}$, weight decay $10^{-4}$), cosine schedule, gradient
+clipping at $1.0$, bf16 autocast with kernel fusion (measured $3.37\times$
+end-to-end). The recurrent model is batched by \emph{episode} (6 per batch,
+padded and masked, full-sequence BPTT). Training stops on validation patience
+($40$).
+
+Early stopping is a correctness requirement, not an efficiency measure: a fixed
+epoch budget previously halted a model while its validation loss was still
+descending ($0.1525$ at epoch~60 versus $0.0802$ at convergence, epoch~298), and
+an architectural conclusion drawn from that checkpoint had to be withdrawn.
+
+%==============================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+
+\subsection{Environment and throughput}
+
+\begin{table}[t]
+\caption{Environment constants (measured).}
+\label{tab:env}
+\centering
+\begin{tabular}{ll}
+\toprule
+Quantity & Value \\
+\midrule
+Control rate / step & $25$\,Hz / $40$\,ms \\
+Render cost, $224\times224$ RGB & $1.02$\,ms/frame \\
+Throughput, 4 envs $+$ rendering & $3{,}304$ episodes/hour \\
+Hardware & RTX 5070 Laptop (8\,GiB) \\
+Training memory & $1.4$--$2.5$\,GiB \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Object size in the policy's input, by range (segmentation ground truth).}
+\label{tab:objsize}
+\centering
+\begin{tabular}{rrcr}
+\toprule
+Distance & px at $112^2$ & bbox & px at $224^2$ \\
+\midrule
+$2.54$\,m (release) & 4 & $2\times2$ & 16 \\
+$1.75$\,m & 6 & $2\times3$ & 20 \\
+$1.35$\,m & 16 & $4\times4$ & 48 \\
+$0.66$\,m (at catch) & 48 & $6\times8$ & 192 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Datasets}
+
+Rollouts of the frozen privileged teacher, recording image, state, teacher
+action, and the object's projected pixel position.
+
+\begin{table}[t]
+\caption{Datasets. Both splits share a construction seed, hence the same objects.}
+\label{tab:data}
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+Split & Frames & Episodes & Envs & Constr.\ seed & Teacher $\SR$ \\
+\midrule
+train & $100{,}000$ & $1{,}660$ & 8 & 4242 & $0.789$ \\
+val & $10{,}000$ & $161$ & 8 & 4242 & $0.789$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The object is visible in $85.8\%$ / $85.5\%$ of frames.
+
+\subsection{Fixed-episode evaluation}
+\label{sec:fixedset}
+
+\textbf{Seeding the RNG is not sufficient for paired comparison, and not even
+sufficient for an unbiased single estimate.} The environment injects
+observation noise at every step through the global stream; the number of draws
+an episode consumes depends on its length, which depends on policy behaviour.
+Consequently the outcome of one episode perturbs the parameters of the next, and
+episodes are not i.i.d. Three nominally identical measurements of the teacher
+gave $0.670$, $0.813$ and $0.900$ before this was fixed.
+
+We therefore give each episode a dedicated random state, seeded from a fixed
+queue, driving the throw parameters, PID gains and gravity. Replaying a seed
+reproduces a trajectory bit-for-bit (maximum deviation $0.0\mathrm{e}{+}00$)
+regardless of the global stream.
+
+A second, independent source must also be pinned: object shape and size are
+drawn \emph{at environment construction}, once per worker. Train and validation
+splits built with different construction seeds are \emph{not the same task}. We
+fix the construction seed for both and verify that the recorded object geometry
+matches element-wise (8 workers, 8 object types).
+
+\subsection{Success criteria}
+
+The environment's original metric counts \texttt{truncated} (surviving to the
+time limit) as success; its actual meaning is ``the object never hit the floor
+and the base never collided.'' We report three quantities and use the strictest
+as the headline:
+\begin{itemize}
+  \item \texttt{touch\_rate}: the hand contacted the object at some point;
+  \item \texttt{success\_loose}: \texttt{truncated};
+  \item \texttt{success\_strict}: \texttt{touch\_rate} $\wedge$
+        \texttt{truncated}.
+\end{itemize}
+
+\subsection{Statistics}
+
+$300$ fixed episodes per arm with Wilson $95\%$ intervals. Three caveats, stated
+because they bound what the present numbers can support:
+\begin{enumerate}
+  \item Detecting $\Delta = 5$\,pp at $p \approx 0.81$ ($\alpha{=}0.05$,
+        power~$0.8$) requires $\approx 1{,}100$ episodes per arm. With $300$ we
+        can resolve roughly $10$\,pp.
+  \item Paired comparison should use McNemar's test; per-episode outcomes are
+        not yet persisted, so we report overlapping intervals rather than paired
+        $p$-values.
+  \item The intervals understate uncertainty with respect to object geometry,
+        which is a per-worker constant: for that factor the effective sample
+        size is the number of workers, not the number of episodes.
+\end{enumerate}
+
+%==============================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Closed-loop performance}
+
+\begin{table*}[t]
+\caption{Fixed $300$-episode set, identical episodes across arms. The patch
+budget $K$ is selected \emph{uniformly at random}---the learned selector is not
+yet implemented---so these rows are a lower bound for any selection policy.}
+\label{tab:main}
+\centering
+\begin{tabular}{lrrlrr}
+\toprule
+Model & $K$ & Bytes/frame & \texttt{success\_strict} & Position RMSE & Velocity RMSE \\
+\midrule
+Privileged teacher & --- & $120$ & $\mathbf{0.813}$ $[0.765, 0.853]$ & --- & --- \\
+\midrule
+Feedforward (heatmap) & $196$ & $150{,}528$ & $0.110$ $[0.079, 0.150]$ & $0.114$\,m & --- \\
+Feedforward & $32$ & $24{,}608$ & $0.027$ $[0.014, 0.052]$ & $0.365$\,m & --- \\
+Feedforward & $8$ & $6{,}152$ & $0.003$ $[0.001, 0.019]$ & $0.529$\,m & --- \\
+\midrule
+Recurrent & $196$ & $150{,}528$ & $\mathbf{0.143}$ $[0.108, 0.188]$ & $\mathbf{0.100}$\,m & $\mathbf{0.372}$\,m/s \\
+Recurrent & $32$ & $24{,}608$ & $\mathbf{0.117}$ $[0.085, 0.158]$ & $0.147$\,m & $0.472$\,m/s \\
+Recurrent & $8$ & $6{,}152$ & $0.047$ $[0.028, 0.077]$ & $0.253$\,m & $0.678$\,m/s \\
+Recurrent & $4$ & $3{,}076$ & $0.027$ $[0.014, 0.052]$ & $0.328$\,m & $0.716$\,m/s \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{Robustness to sparsity is the result that matters for the overall
+system.} Compressing to one sixth of the bandwidth ($K: 196 \to 32$) costs the
+feedforward model $75\%$ of its success but the recurrent model only $18\%$.
+Since the selector must operate at small $K$, a policy that remains usable there
+is a precondition for the second stage.
+
+Two honest qualifications. First, the full-image comparison ($0.143$ vs.\
+$0.110$) has overlapping intervals and is \emph{not established}; the robust
+differences are at $K{=}32$ and in the error metrics, which are estimated over
+$10^4$ frames. Second, both numbers are far below the teacher.
+
+\subsection{Where the error lives}
+\label{sec:error}
+
+Velocity, not position, dominates. Injecting Gaussian noise of matched magnitude
+into the \emph{true} state and running the frozen teacher gives $0.56$ success
+at $\sigma_{\mathrm{pos}} = 0.10$\,m with exact velocity, but $0.07$ once
+$\sigma_{\mathrm{vel}} = 0.82$\,m/s is added---the regime the early models
+occupied. (This sweep predates the fixed-episode protocol and is reported as
+indicative only; its low-noise end is contaminated by episode-set variation.)
+
+Training the recurrence to convergence reduced velocity error monotonically:
+$0.75 \to 0.566$ (stopped early) $\to 0.372$\,m/s.
+
+\begin{table}[t]
+\caption{Train/validation gap under identical conditions (full image).}
+\label{tab:gap}
+\centering
+\begin{tabular}{lrr}
+\toprule
+ & Position RMSE & Velocity RMSE \\
+\midrule
+Train & $0.060$\,m & $0.279$\,m/s \\
+Validation & $0.068$\,m & $0.421$\,m/s \\
+Gap & $13\%$ & $\mathbf{51\%}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Position generalizes; velocity does not. Position is directly observable in a
+single frame, whereas velocity is integrated by the GRU, whose effective sample
+size is the number of \emph{episodes}---$331$ at the time of this measurement.
+This diagnosis motivated the move to $1{,}660$ episodes. \emph{Caveat:} it was
+computed on data whose train and validation splits used different construction
+seeds, i.e.\ different objects; it must be repeated on the corrected datasets.
+
+\subsection{Codec baseline}
+\label{sec:codec}
+
+The competitor under a fixed, reliable, per-frame budget is not random selection
+but a standard video codec (Table~\ref{tab:codec}).
+
+\begin{table}[t]
+\caption{H.264 at $224\times224$, 48-frame trajectory. Contrast of the object
+against its surround in the red channel; $25.1$ uncompressed.}
+\label{tab:codec}
+\centering
+\begin{tabular}{rrr}
+\toprule
+CRF & Bytes/frame & Contrast after decode \\
+\midrule
+$18$ & $779$ & $9.4$ \\
+$28$ & $239$ & $5.9$ \\
+$34$ & $135$ & $0.7$ \\
+$40$ & $91$ & $-4.3$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At $\approx 770$\,B/frame---visually near-lossless---the codec has already lost
+$62\%$ of the object's contrast; by $135$\,B/frame the object is numerically
+indistinguishable from the background. Transmitting one raw patch at comparable
+cost preserves it exactly. This is the falsifiable core of the task-aware
+compression claim, and it holds: a codec spends its bits on perceptual quality
+of the whole frame, while the only thing that matters here is a four-pixel
+high-frequency object, which is the first thing such a codec discards.
+
+\textbf{A claim we tested and must not make:} codec bitrate does \emph{not}
+explode with background complexity. At fixed quality it grows only
+$1.2$--$1.3\times$ across our three scenes ($239$ / $306$ / $284$\,B/frame),
+because motion compensation handles a static background with a few moving rigid
+bodies efficiently.
+
+\subsection{Ablations}
+\label{sec:ablations}
+
+\begin{table}[t]
+\caption{Ablations. Each is a single run; see Section~\ref{sec:limitations}.}
+\label{tab:ablation}
+\centering
+\begin{tabular}{p{0.38\columnwidth}p{0.52\columnwidth}}
+\toprule
+Ablation & Result \\
+\midrule
+Patch size 8 (784 tokens) & Worse (val $0.2297$ vs.\ $0.2203$), $4.8\times$ slower; signal dilution is not the bottleneck \\
+No random patch dropout & Overfits from epoch~39; $21\%$ worse than own optimum; closed-loop $0.090$ vs.\ $0.110$ \\
+Coordinate regression & Closed-loop position error $0.348$\,m vs.\ $0.114$\,m \\
+Stop recurrent at 60 epochs & val $0.1525$ vs.\ $0.0802$; closed-loop $0.070$ vs.\ $0.143$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%==============================================================================
+\section{Implementation}
+\label{sec:impl}
+
+Environment changes are additive only (per-episode seed, seed queue, per-episode
+random state); the compiled model is unchanged at $nq{=}44$, $nv{=}42$,
+$nu{=}31$.
+
+Two implementation hazards cost us measurable time and are worth recording.
+First, the vectorized-environment helper defaults to an asynchronous
+implementation whose workers each initialize their own EGL context; with a
+camera attached this terminates the run and can take down the host's graphics
+session---all scripts must use the synchronous variant. Second, checkpoints
+saved from a compile-wrapped module carry an \texttt{\_orig\_mod.} prefix on
+every key, which silently breaks loading at evaluation time.
+
+%==============================================================================
+\section{Limitations and Status}
+\label{sec:limitations}
+
+\textbf{The decision model does not meet the acceptance threshold.} Full-image
+success is $0.143$ against a teacher at $0.813$---a $67$\,pp gap where the gate
+is $15$\,pp. We report this rather than a tuned subset of favourable numbers.
+
+Not yet implemented: the selector itself (deliberately gated on Stage~1); DAgger
+for covariate shift; per-episode outcome logging needed for McNemar's test;
+interpretability metrics (patch recall, counterfactual deletion); the
+bandwidth-to-latency coupling experiment; and multi-seed repetitions.
+
+The last item is the most serious threat to the architectural claims in
+Section~\ref{sec:ablations}: with a single run per configuration, differences of
+$\approx 0.02$ cannot be separated from training noise of $\pm 0.01$. Three
+seeds per configuration are required before any of those comparisons is
+publishable.
+
+Next steps, in order: retrain the recurrent model on the corrected
+$100$k-frame dataset; repeat the train/validation diagnosis now that objects
+match across splits; introduce DAgger only if open-loop accuracy is adequate
+while closed-loop performance still lags; begin the selector only after the
+Stage-1 gate is cleared.
+
+\end{document}

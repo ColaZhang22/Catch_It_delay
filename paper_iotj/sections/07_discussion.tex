@@ -1,0 +1,79 @@
+%==============================================================================
+\section{Discussion and Limitations}
+\label{sec:discussion}
+%==============================================================================
+
+\subsection{On-Board Localization}
+
+With an RGB-D camera on board, the robot could localize the object itself and
+send only 12~bytes. In this task, the server-side measurement is inexpensive
+(about 7~MMAC per frame), so offloading it has to be justified on other
+grounds. Raw image patches allow the server to update or replace its models, to
+reuse the patches for other tasks, and to analyze failures without redeploying
+the robot software. The robot also needs no model other than the 18.5-MMAC
+selector. We did not evaluate an on-board localization baseline in closed loop,
+and a complete comparison, including energy consumption, is left for future
+work.
+
+\subsection{Compression}
+
+Payloads are counted as uncompressed 8-bit RGB and 16-bit depth, for the
+selected patches and for the full frame alike. Lossless compression would
+shorten both payloads and move each curve in Fig.~\ref{fig:capacity} to lower
+capacities by its compression ratio, so the full frame would need a
+correspondingly smaller link. Patch selection is independent of entropy coding,
+and the two can be combined. Conventional video codecs
+behave differently, because their rate control is designed for human viewers,
+and an object of a few pixels is among the first details removed at low
+rates. A closed-loop comparison with codecs at equal rate remains to be
+done.
+
+\subsection{Delay Model}
+
+We modeled the uplink as a link of constant capacity that carries one packet at
+a time, with in-order delivery, no loss and undelayed proprioception. The
+rounding in~\eqref{eq:link-delay} charges every packet at least one control
+period and therefore covers a short propagation delay. In a deployed system,
+the capacity would vary over time, packets would also wait in network queues
+and could be lost, and proprioception would share the uplink. The filter
+handles skipped frames and variable delays (Section~\ref{sec:res-capacity}),
+but jitter and loss were not simulated. The policy was also trained without
+delay. Training it with the
+observation-delay module of the simulator could allow it to act more
+conservatively during the blind interval of Remark~\ref{rem:blind}, which no
+receiver can remove. The late attachment at contact, on the other hand, can be
+addressed on the server alone by checking the predicted trajectory against the
+current wrist pose.
+
+\subsection{Statistical Power and Reproducibility}
+
+With 300 episodes per configuration, differences of 3--4 points between the
+reduced-payload configurations and the full frame cannot be resolved, and the
+main comparisons should be repeated with at least 1{,}000 episodes. The paired
+outcomes also contain run-to-run noise. Every episode has its own seed, but the
+GPU inference of the two networks is not bit-exact between runs, and the closed
+loop amplifies differences at the level of floating-point rounding into
+different trajectories. Five runs of the same computation, the proposed rule
+with every frame arriving one step late, reached success rates between 0.697
+and 0.780, and between any two of them 48--79 of the 300 outcomes differed.
+The fixed one-patch budget (three runs) and $K_{\max}(C)$ at 1~Mb/s (two runs)
+reproduced bit-for-bit, and $K_{\max}(C)$ at 0.5~Mb/s differed in 3 of 300
+episodes, which points to the batched inference over larger patch sets as the
+main source. In addition,
+configurations evaluated one after another in the same process are
+not fully independent, because a small part of the simulator state carries
+over between them. For this reason, each configuration of the delay and
+capacity studies was run in a new process, and the key comparisons were
+repeated (Sections~\ref{sec:res-rate} and~\ref{sec:res-capacity}). Single runs
+can differ by up to about eight points without any change in the method, and a
+paired test on a single run does not account for this.
+
+\subsection{Simulation}
+
+All results were obtained in simulation with exact depth, a single background
+and a fixed object color. The remaining gap to the teacher is caused by hand
+occlusion, for which the measurement network was not specifically trained.
+Before the system can be used on a physical robot, it has to be tested with
+real RGB-D noise, holes and flying pixels and in varied scenes, and the
+measurement network should be fine-tuned on closed-loop contact
+frames~\cite{ross2011dagger}.

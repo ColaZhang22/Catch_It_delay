@@ -1,0 +1,69 @@
+<robot name="go2" source="unitree_go2/go2.xml">
+    <asset>
+        <mesh file="go2/base_0.obj" name="go2_base_0" inertia="shell"/>
+        <mesh file="go2/base_1.obj" name="go2_base_1" inertia="shell"/>
+        <mesh file="go2/base_2.obj" name="go2_base_2" inertia="shell"/>
+        <mesh file="go2/base_3.obj" name="go2_base_3" inertia="shell"/>
+        <mesh file="go2/base_4.obj" name="go2_base_4" inertia="shell"/>
+        <mesh file="go2/hip_0.obj" name="go2_hip_0" inertia="shell"/>
+        <mesh file="go2/hip_1.obj" name="go2_hip_1" inertia="shell"/>
+        <mesh file="go2/thigh_0.obj" name="go2_thigh_0" inertia="shell"/>
+        <mesh file="go2/thigh_1.obj" name="go2_thigh_1" inertia="shell"/>
+        <mesh file="go2/thigh_mirror_0.obj" name="go2_thigh_mirror_0" inertia="shell"/>
+        <mesh file="go2/thigh_mirror_1.obj" name="go2_thigh_mirror_1" inertia="shell"/>
+        <mesh file="go2/calf_0.obj" name="go2_calf_0" inertia="shell"/>
+        <mesh file="go2/calf_1.obj" name="go2_calf_1" inertia="shell"/>
+        <mesh file="go2/calf_mirror_0.obj" name="go2_calf_mirror_0" inertia="shell"/>
+        <mesh file="go2/calf_mirror_1.obj" name="go2_calf_mirror_1" inertia="shell"/>
+        <mesh file="go2/foot.obj" name="go2_foot" inertia="shell"/>
+        <material name="go2_metal" rgba="0.9 0.95 0.95 1" emission="0.2"/>
+        <material name="go2_black" rgba="0.3 0.3 0.3 1" emission="0.2"/>
+        <material name="go2_white" rgba="1 1 1 1" emission="0.2"/>
+        <material name="go2_gray" rgba="0.6717 0.6924 0.7743 1" emission="0.2"/>
+    </asset>
+    <bodies>
+        <body name="act_dog" mocap="true" pos="0 0 0.445">
+            <geom material="go2_black" mesh="go2_base_0" pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_black" mesh="go2_base_1" pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_black" mesh="go2_base_2" pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_white" mesh="go2_base_3" pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_gray" mesh="go2_base_4" pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+        </body>
+        <body name="act_dog_leg0" mocap="true" pos="0.1934 0.0465 0.445">
+            <geom material="go2_metal" mesh="go2_hip_0" pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_gray" mesh="go2_hip_1" pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_metal" mesh="go2_thigh_0" pos="0 0.0955 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_gray" mesh="go2_thigh_1" pos="0 0.0955 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_gray" mesh="go2_calf_0" pos="0 0.0955 -0.213" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_black" mesh="go2_calf_1" pos="0 0.0955 -0.213" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_black" mesh="go2_foot" pos="0 0.0955 -0.426" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+        </body>
+        <body name="act_dog_leg1" mocap="true" pos="0.1934 -0.0465 0.445">
+            <geom material="go2_metal" mesh="go2_hip_0" pos="0 0 0" quat="4.63268e-05 1 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_gray" mesh="go2_hip_1" pos="0 0 0" quat="4.63268e-05 1 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_metal" mesh="go2_thigh_mirror_0" pos="0 -0.0955 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_gray" mesh="go2_thigh_mirror_1" pos="0 -0.0955 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_gray" mesh="go2_calf_mirror_0" pos="0 -0.0955 -0.213" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_black" mesh="go2_calf_mirror_1" pos="0 -0.0955 -0.213" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_black" mesh="go2_foot" pos="0 -0.0955 -0.426" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+        </body>
+        <body name="act_dog_leg2" mocap="true" pos="-0.1934 0.0465 0.445">
+            <geom material="go2_metal" mesh="go2_hip_0" pos="0 0 0" quat="4.63268e-05 0 1 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_gray" mesh="go2_hip_1" pos="0 0 0" quat="4.63268e-05 0 1 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_metal" mesh="go2_thigh_0" pos="0 0.0955 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_gray" mesh="go2_thigh_1" pos="0 0.0955 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_gray" mesh="go2_calf_0" pos="0 0.0955 -0.213" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_black" mesh="go2_calf_1" pos="0 0.0955 -0.213" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_black" mesh="go2_foot" pos="0 0.0955 -0.426" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+        </body>
+        <body name="act_dog_leg3" mocap="true" pos="-0.1934 -0.0465 0.445">
+            <geom material="go2_metal" mesh="go2_hip_0" pos="0 0 0" quat="2.14617e-09 4.63268e-05 4.63268e-05 -1" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_gray" mesh="go2_hip_1" pos="0 0 0" quat="2.14617e-09 4.63268e-05 4.63268e-05 -1" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_metal" mesh="go2_thigh_mirror_0" pos="0 -0.0955 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_gray" mesh="go2_thigh_mirror_1" pos="0 -0.0955 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_gray" mesh="go2_calf_mirror_0" pos="0 -0.0955 -0.213" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_black" mesh="go2_calf_mirror_1" pos="0 -0.0955 -0.213" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="go2_black" mesh="go2_foot" pos="0 -0.0955 -0.426" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+        </body>
+    </bodies>
+</robot>

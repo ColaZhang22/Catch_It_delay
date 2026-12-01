@@ -1,0 +1,197 @@
+<robot name="stretch" source="hello_robot_stretch_3/stretch.xml">
+    <asset>
+        <texture type="2d" file="assets/meshes/stretch/gripper_cam_aruco_sticker.png" name="stretch_gripper_cam_aruco_sticker"/>
+        <texture type="2d" file="assets/meshes/stretch/left_finger_aruco.png" name="stretch_left_finger_aruco"/>
+        <texture type="2d" file="assets/meshes/stretch/right_finger_aruco.png" name="stretch_right_finger_aruco"/>
+        <texture type="2d" file="assets/meshes/stretch/shoulder_aruco_sticker.png" name="stretch_shoulder_aruco_sticker"/>
+        <texture type="2d" file="assets/meshes/stretch/arm_top_wrist_aruco_sticker.png" name="stretch_arm_top_wrist_aruco_sticker"/>
+        <texture type="2d" file="assets/meshes/stretch/arm_inner_wrist_aruco_sticker.png" name="stretch_arm_inner_wrist_aruco_sticker"/>
+        <texture type="2d" file="assets/meshes/stretch/mobile_base_left_corner_aruco_sticker.png" name="stretch_mobile_base_left_corner_aruco_sticker"/>
+        <texture type="2d" file="assets/meshes/stretch/mobile_base_right_corner_aruco_sticker.png" name="stretch_mobile_base_right_corner_aruco_sticker"/>
+        <texture type="2d" file="assets/meshes/stretch/hand_crush.png" name="stretch_hand_crush"/>
+        <mesh file="stretch/base_link_0.obj" name="stretch_base_link_0" inertia="shell"/>
+        <mesh file="stretch/base_link_2.obj" inertia="shell" name="stretch_base_link_2"/>
+        <mesh file="stretch/base_link_3.obj" name="stretch_base_link_3" inertia="shell"/>
+        <mesh file="stretch/base_link_4.obj" name="stretch_base_link_4" inertia="shell"/>
+        <mesh file="stretch/base_link_5.obj" name="stretch_base_link_5" inertia="shell"/>
+        <mesh file="stretch/base_link_6.obj" inertia="shell" name="stretch_base_link_6"/>
+        <mesh file="stretch/base_link_7.obj" name="stretch_base_link_7" inertia="shell"/>
+        <mesh file="stretch/base_link_8.obj" name="stretch_base_link_8" inertia="shell"/>
+        <mesh file="stretch/link_aruco_right_base.obj" inertia="shell" name="stretch_link_aruco_right_base"/>
+        <mesh file="stretch/link_aruco_left_base.obj" inertia="shell" name="stretch_link_aruco_left_base"/>
+        <mesh file="stretch/link_mast.obj" name="stretch_link_mast" inertia="shell"/>
+        <mesh file="stretch/link_head_0.obj" name="stretch_link_head_0" inertia="shell"/>
+        <mesh file="stretch/link_head_1.obj" name="stretch_link_head_1" inertia="shell"/>
+        <mesh file="stretch/link_head_2.obj" name="stretch_link_head_2" inertia="shell"/>
+        <mesh file="stretch/link_head_3.obj" name="stretch_link_head_3" inertia="shell"/>
+        <mesh file="stretch/link_head_4.obj" name="stretch_link_head_4" inertia="shell"/>
+        <mesh file="stretch/link_head_5.obj" name="stretch_link_head_5" inertia="shell"/>
+        <mesh file="stretch/link_head_6.obj" name="stretch_link_head_6" inertia="shell"/>
+        <mesh file="stretch/link_head_7.obj" name="stretch_link_head_7" inertia="shell"/>
+        <mesh file="stretch/link_head_8.obj" name="stretch_link_head_8" inertia="shell"/>
+        <mesh file="stretch/link_head_9.obj" name="stretch_link_head_9" inertia="shell"/>
+        <mesh file="stretch/link_head_10.obj" name="stretch_link_head_10" inertia="shell"/>
+        <mesh file="stretch/link_head_11.obj" name="stretch_link_head_11" inertia="shell"/>
+        <mesh file="stretch/link_head_pan_0.obj" name="stretch_link_head_pan_0" inertia="shell"/>
+        <mesh file="stretch/link_head_pan_1.obj" name="stretch_link_head_pan_1" inertia="shell"/>
+        <mesh file="stretch/link_head_tilt_0.obj" name="stretch_link_head_tilt_0" inertia="shell"/>
+        <mesh file="stretch/link_head_tilt_1.obj" name="stretch_link_head_tilt_1" inertia="shell"/>
+        <mesh file="stretch/link_right_wheel_0.obj" name="stretch_link_right_wheel_0" inertia="shell"/>
+        <mesh file="stretch/link_right_wheel_1.obj" name="stretch_link_right_wheel_1" inertia="shell"/>
+        <mesh file="stretch/link_left_wheel_0.obj" name="stretch_link_left_wheel_0" inertia="shell"/>
+        <mesh file="stretch/link_left_wheel_1.obj" name="stretch_link_left_wheel_1" inertia="shell"/>
+        <mesh file="stretch/link_lift_0.obj" name="stretch_link_lift_0" inertia="shell"/>
+        <mesh file="stretch/link_lift_2.obj" name="stretch_link_lift_2" inertia="shell"/>
+        <mesh file="stretch/link_lift_3.obj" name="stretch_link_lift_3" inertia="shell"/>
+        <mesh file="stretch/link_lift_4.obj" name="stretch_link_lift_4" inertia="shell"/>
+        <mesh file="stretch/link_lift_5.obj" name="stretch_link_lift_5" inertia="shell"/>
+        <mesh file="stretch/link_lift_6.obj" name="stretch_link_lift_6" inertia="shell"/>
+        <mesh file="stretch/link_lift_7.obj" name="stretch_link_lift_7" inertia="shell"/>
+        <mesh file="stretch/link_lift_8.obj" name="stretch_link_lift_8" inertia="shell"/>
+        <mesh file="stretch/link_lift_9.obj" name="stretch_link_lift_9" inertia="shell"/>
+        <mesh file="stretch/link_aruco_shoulder.obj" inertia="shell" name="stretch_link_aruco_shoulder"/>
+        <mesh file="stretch/link_arm_l4_0.obj" name="stretch_link_arm_l4_0" inertia="shell"/>
+        <mesh file="stretch/link_arm_l4_1.obj" name="stretch_link_arm_l4_1" inertia="shell"/>
+        <mesh file="stretch/link_arm_l3_0.obj" name="stretch_link_arm_l3_0" inertia="shell"/>
+        <mesh file="stretch/link_arm_l3_1.obj" name="stretch_link_arm_l3_1" inertia="shell"/>
+        <mesh file="stretch/link_arm_l2_0.obj" name="stretch_link_arm_l2_0" inertia="shell"/>
+        <mesh file="stretch/link_arm_l2_1.obj" name="stretch_link_arm_l2_1" inertia="shell"/>
+        <mesh file="stretch/link_arm_l1_0.obj" name="stretch_link_arm_l1_0" inertia="shell"/>
+        <mesh file="stretch/link_arm_l1_1.obj" name="stretch_link_arm_l1_1" inertia="shell"/>
+        <mesh file="stretch/link_arm_l0_0.obj" name="stretch_link_arm_l0_0" inertia="shell"/>
+        <mesh file="stretch/link_arm_l0_1.obj" name="stretch_link_arm_l0_1" inertia="shell"/>
+        <mesh file="stretch/link_arm_l0_2.obj" name="stretch_link_arm_l0_2" inertia="shell"/>
+        <mesh file="stretch/link_aruco_inner_wrist.obj" inertia="shell" name="stretch_link_aruco_inner_wrist"/>
+        <mesh file="stretch/link_aruco_top_wrist.obj" inertia="shell" name="stretch_link_aruco_top_wrist"/>
+        <mesh file="stretch/laser.obj" name="stretch_laser" inertia="shell"/>
+        <mesh file="stretch/link_wrist_yaw.obj" name="stretch_link_wrist_yaw" inertia="shell"/>
+        <mesh file="stretch/link_DW3_wrist_pitch.stl" name="stretch_link_DW3_wrist_pitch" inertia="shell"/>
+        <mesh file="stretch/link_DW3_wrist_quick_connect.stl" name="stretch_link_DW3_wrist_quick_connect" inertia="shell"/>
+        <mesh file="stretch/link_DW3_wrist_yaw_bottom.stl" name="stretch_link_DW3_wrist_yaw_bottom" inertia="shell"/>
+        <mesh file="stretch/link_SE3_head_nav_cam.stl" name="stretch_link_SE3_head_nav_cam" inertia="shell"/>
+        <mesh file="stretch/link_SG3_aruco_d405.obj" inertia="shell" name="stretch_link_SG3_aruco_d405"/>
+        <mesh file="stretch/link_SG3_gripper_body.obj" name="stretch_link_SG3_gripper_body" inertia="shell"/>
+        <mesh file="stretch/link_d405.stl" name="stretch_link_d405" inertia="shell"/>
+        <mesh file="stretch/link_d405_lens.stl" name="stretch_link_d405_lens" inertia="shell"/>
+        <mesh file="stretch/link_d405_front_plate.stl" name="stretch_link_d405_front_plate" inertia="shell"/>
+        <mesh file="stretch/link_SG3_gripper_left_finger_0.obj" name="stretch_link_SG3_gripper_left_finger_0" inertia="shell"/>
+        <mesh file="stretch/link_SG3_gripper_right_finger_0.obj" name="stretch_link_SG3_gripper_right_finger_0" inertia="shell"/>
+        <mesh file="stretch/link_SG3_gripper_left_finger_1.obj" name="stretch_link_SG3_gripper_left_finger_1" inertia="shell"/>
+        <mesh file="stretch/link_SG3_gripper_right_finger_1.obj" name="stretch_link_SG3_gripper_right_finger_1" inertia="shell"/>
+        <mesh file="stretch/link_SG3_gripper_inner_finger.stl" name="stretch_link_SG3_gripper_inner_finger" inertia="shell"/>
+        <mesh file="stretch/link_SG3_gripper_left_finger_aruco.obj" inertia="shell" name="stretch_link_SG3_gripper_left_finger_aruco"/>
+        <mesh file="stretch/link_SG3_gripper_right_finger_aruco.obj" inertia="shell" name="stretch_link_SG3_gripper_right_finger_aruco"/>
+        <mesh file="stretch/link_SG3_gripper_right_fingertip.stl" name="stretch_link_SG3_gripper_right_fingertip" inertia="shell"/>
+        <mesh file="stretch/link_SG3_gripper_left_fingertip.stl" name="stretch_link_SG3_gripper_left_fingertip" inertia="shell"/>
+        <material name="stretch_Caster_Rollers_Red" rgba="0.8 0.3 0.3 1" emission="0.2"/>
+        <material name="stretch_Generic_Black" rgba="0.3 0.3 0.3 1" emission="0.2"/>
+        <material name="stretch_3D_Print_Black" rgba="0.3 0.3 0.3 1" emission="0.2"/>
+        <material name="stretch_Pantone_Black_6_U" rgba="0.3 0.3 0.3 1" emission="0.2"/>
+        <material name="stretch_Plug_White" rgba="1 1 1 1" emission="0.2"/>
+        <material name="stretch_Pure_Black" rgba="0.3 0.3 0.3 1" emission="0.2"/>
+        <material name="stretch_Gray_Lens" rgba="0.3 0.3 0.3 1" reflectance="0.3" emission="0.2"/>
+        <material name="stretch_Reflective_Metal" rgba="0.8 0.8 0.8 1" reflectance="0.3" specular="0.5" shininess="0.25" emission="0.2"/>
+        <material name="stretch_Respeaker_Blue_Glow" rgba="0.3 0.3 0.7991 1" emission="0.2"/>
+        <material name="stretch_Runstop_White_Glow" rgba="0.8 0.8 0.8 1" emission="0.2"/>
+        <material name="stretch_Speaker_Housing_Black" rgba="0.3 0.3 0.3 1" emission="0.2"/>
+        <material name="stretch_Wheel_Rubber_Gray" rgba="0.419 0.4241 0.4292 1" emission="0.2"/>
+        <material name="stretch_Lightbar_Green" rgba="0.3 0.8 0.3 1" emission="0.2"/>
+        <material name="stretch_Pantone_705_U" rgba="1 0.7231 0.7605 1" emission="0.2"/>
+        <material name="stretch_Pantone_Cool_Gray_4_U" rgba="0.4735 0.4793 0.4852 1" emission="0.2"/>
+        <material name="stretch_Power_Button_Green" rgba="0.3 0.3 0.3 1" emission="0.2"/>
+        <material name="stretch_USB_Blue" rgba="0.3 0.3 0.8 1" emission="0.2"/>
+        <material name="stretch_White_Plastic" rgba="1 1 1 1" specular="0.5" shininess="0.25" emission="0.2"/>
+        <material name="stretch_Laser_Black" rgba="0.3 0.3 0.3 1" emission="0.2"/>
+        <material name="stretch_Hand_Crush_Sticker" texture="stretch_hand_crush" rgba="1 1 1 1" emission="0.2"/>
+        <material name="stretch_Aruco_Right_Base_Sticker" texture="stretch_mobile_base_right_corner_aruco_sticker" rgba="1 1 1 1" emission="0.2"/>
+        <material name="stretch_Aruco_Left_Base_Sticker" texture="stretch_mobile_base_left_corner_aruco_sticker" rgba="1 1 1 1" emission="0.2"/>
+        <material name="stretch_Carbon_Fiber" rgba="0.3 0.3 0.3 1" emission="0.2"/>
+        <material name="stretch_Aruco_Inner_Wrist_Sticker" texture="stretch_arm_inner_wrist_aruco_sticker" rgba="1 1 1 1" emission="0.2"/>
+        <material name="stretch_Aruco_Top_Wrist_Sticker" texture="stretch_arm_top_wrist_aruco_sticker" rgba="1 1 1 1" emission="0.2"/>
+        <material name="stretch_suction_rubber" rgba="0.3 0.3 0.3 1" emission="0.2"/>
+        <material name="stretch_Aruco_Shoulder_Sticker" texture="stretch_shoulder_aruco_sticker" rgba="1 1 1 1" emission="0.2"/>
+        <material name="stretch_Aruco_right_finger_Sticker" texture="stretch_right_finger_aruco" rgba="1 1 1 1" emission="0.2"/>
+        <material name="stretch_Aruco_left_finger_Sticker" texture="stretch_left_finger_aruco" rgba="1 1 1 1" emission="0.2"/>
+        <material name="stretch_Aruco_gripper_cam_Sticker" texture="stretch_gripper_cam_aruco_sticker" rgba="1 1 1 1" emission="0.2"/>
+    </asset>
+    <bodies>
+        <body name="act_cart" mocap="true" pos="0 0 0">
+            <geom material="stretch_Caster_Rollers_Red" mesh="stretch_base_link_0" pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Lightbar_Green" mesh="stretch_base_link_2" pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Power_Button_Green" mesh="stretch_base_link_3" pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_USB_Blue" mesh="stretch_base_link_4" pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Generic_Black" mesh="stretch_base_link_5" pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Hand_Crush_Sticker" mesh="stretch_base_link_6" pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Pantone_705_U" mesh="stretch_base_link_7" pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Pantone_Cool_Gray_4_U" mesh="stretch_base_link_8" pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Generic_Black" mesh="stretch_link_mast" pos="-0.067 0.135 0.0284" quat="0.707107 0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Runstop_White_Glow" mesh="stretch_link_head_0" pos="-0.067 0.135 1.3584" quat="-0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Generic_Black" mesh="stretch_link_head_1" pos="-0.067 0.135 1.3584" quat="-0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Speaker_Housing_Black" mesh="stretch_link_head_2" pos="-0.067 0.135 1.3584" quat="-0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Reflective_Metal" mesh="stretch_link_head_3" pos="-0.067 0.135 1.3584" quat="-0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Reflective_Metal" mesh="stretch_link_head_4" pos="-0.067 0.135 1.3584" quat="-0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Pure_Black" mesh="stretch_link_head_5" pos="-0.067 0.135 1.3584" quat="-0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Reflective_Metal" mesh="stretch_link_head_6" pos="-0.067 0.135 1.3584" quat="-0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Plug_White" mesh="stretch_link_head_7" pos="-0.067 0.135 1.3584" quat="-0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_3D_Print_Black" mesh="stretch_link_head_8" pos="-0.067 0.135 1.3584" quat="-0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Respeaker_Blue_Glow" mesh="stretch_link_head_9" pos="-0.067 0.135 1.3584" quat="-0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Pantone_Black_6_U" mesh="stretch_link_head_10" pos="-0.067 0.135 1.3584" quat="-0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Generic_Black" mesh="stretch_link_head_11" pos="-0.067 0.135 1.3584" quat="-0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Aruco_Right_Base_Sticker" mesh="stretch_link_aruco_right_base" pos="-0.0015028 -0.1305 0.15975" quat="0.707107 0 0 -0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Aruco_Left_Base_Sticker" mesh="stretch_link_aruco_left_base" pos="-0.0015028 0.1305 0.15975" quat="0.707107 0 0 -0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Laser_Black" mesh="stretch_laser" pos="0.004 0 0.1664" quat="0 0 0 1" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Wheel_Rubber_Gray" mesh="stretch_link_right_wheel_0" pos="0 -0.17035 0.0508" quat="0.707107 -0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Generic_Black" mesh="stretch_link_right_wheel_1" pos="0 -0.17035 0.0508" quat="0.707107 -0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Wheel_Rubber_Gray" mesh="stretch_link_left_wheel_0" pos="0 0.17035 0.0508" quat="0.707107 -0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Generic_Black" mesh="stretch_link_left_wheel_1" pos="0 0.17035 0.0508" quat="0.707107 -0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Pantone_705_U" mesh="stretch_link_lift_0" pos="-0.10439 0.135 0.2" quat="0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Pure_Black" mesh="stretch_link_lift_2" pos="-0.10439 0.135 0.2" quat="0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Reflective_Metal" mesh="stretch_link_lift_3" pos="-0.10439 0.135 0.2" quat="0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Plug_White" mesh="stretch_link_lift_4" pos="-0.10439 0.135 0.2" quat="0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Pantone_Black_6_U" mesh="stretch_link_lift_5" pos="-0.10439 0.135 0.2" quat="0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Generic_Black" mesh="stretch_link_lift_6" pos="-0.10439 0.135 0.2" quat="0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Generic_Black" mesh="stretch_link_lift_7" pos="-0.10439 0.135 0.2" quat="0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_3D_Print_Black" mesh="stretch_link_lift_8" pos="-0.10439 0.135 0.2" quat="0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Pantone_Black_6_U" mesh="stretch_link_lift_9" pos="-0.10439 0.135 0.2" quat="0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Carbon_Fiber" mesh="stretch_link_arm_l4_0" pos="-0.10439 -0.1197 0.2" quat="0.707107 0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_3D_Print_Black" mesh="stretch_link_arm_l4_1" pos="-0.10439 -0.1197 0.2" quat="0.707107 0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Carbon_Fiber" mesh="stretch_link_arm_l3_0" pos="-0.10439 -0.1327 0.2" quat="0.707107 0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_3D_Print_Black" mesh="stretch_link_arm_l3_1" pos="-0.10439 -0.1327 0.2" quat="0.707107 0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Carbon_Fiber" mesh="stretch_link_arm_l2_0" pos="-0.10439 -0.1457 0.2" quat="0.707107 0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_3D_Print_Black" mesh="stretch_link_arm_l2_1" pos="-0.10439 -0.1457 0.2" quat="0.707107 0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Carbon_Fiber" mesh="stretch_link_arm_l1_0" pos="-0.10439 -0.1587 0.2" quat="0.707107 0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_3D_Print_Black" mesh="stretch_link_arm_l1_1" pos="-0.10439 -0.1587 0.2" quat="0.707107 0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_3D_Print_Black" mesh="stretch_link_arm_l0_0" pos="-0.10439 -0.14495 0.2" quat="0.707107 0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Carbon_Fiber" mesh="stretch_link_arm_l0_1" pos="-0.10439 -0.14495 0.2" quat="0.707107 0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Generic_Black" mesh="stretch_link_arm_l0_2" pos="-0.10439 -0.14495 0.2" quat="0.707107 0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Aruco_Top_Wrist_Sticker" mesh="stretch_link_aruco_top_wrist" pos="-0.057135 -0.14495 0.22929" quat="0 0 0 1" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Aruco_Inner_Wrist_Sticker" mesh="stretch_link_aruco_inner_wrist" pos="-0.057135 -0.1177 0.1881" quat="0 0 0.707107 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Generic_Black" mesh="stretch_link_wrist_yaw" pos="-0.021385 -0.14495 0.16925" quat="0 -1 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Generic_Black" mesh="stretch_link_DW3_wrist_yaw_bottom" pos="-0.021385 -0.14495 0.16925" quat="0.707107 0 0 -0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Generic_Black" mesh="stretch_link_DW3_wrist_pitch" pos="-0.040845 -0.14495 0.13875" quat="0.499602 -0.500398 -0.5 -0.5" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Generic_Black" mesh="stretch_link_DW3_wrist_quick_connect" pos="-0.064829 -0.12535 0.11223" quat="0.706825 -0.707388 0.000281656 -0.000281432" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Generic_Black" mesh="stretch_link_SG3_gripper_body" pos="-0.064829 -0.12536 0.098834" quat="-0.000281432 -0.707388 -0.706825 0.000281656" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Aruco_gripper_cam_Sticker" mesh="stretch_link_SG3_aruco_d405" pos="0.002297 -0.12544 0.069063" quat="0.541137 -0.455679 0.45379 -0.54185" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Reflective_Metal" mesh="stretch_link_d405" pos="-0.0030065 -0.12536 0.099281" quat="0.704879 0.0601469 -0.0619876 -0.704049" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Gray_Lens" mesh="stretch_link_d405_lens" pos="-0.0030065 -0.12536 0.099281" quat="0.704879 0.0601469 -0.0619876 -0.704049" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Pantone_Black_6_U" mesh="stretch_link_d405_front_plate" pos="-0.0030065 -0.12536 0.099281" quat="0.704879 0.0601469 -0.0619876 -0.704049" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom pos="-0.064829 -0.12536 0.098834" quat="-0.000281432 -0.707388 -0.706825 0.000281656" rgba="0.3 0.3 0.3 0" size=".03 .005 .005" type="box" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Generic_Black" mesh="stretch_link_SG3_gripper_left_finger_0" pos="-0.062789 -0.10247 0.063519" quat="0.707106 -0.00056049 0.707107 -0.000565685" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_White_Plastic" mesh="stretch_link_SG3_gripper_left_finger_1" pos="-0.062789 -0.10247 0.063519" quat="0.707106 -0.00056049 0.707107 -0.000565685" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Reflective_Metal" mesh="stretch_link_SG3_gripper_inner_finger" pos="-0.064644 -0.11346 0.24131" quat="0.564989 0.425059 0.424714 -0.565447" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_suction_rubber" mesh="stretch_link_SG3_gripper_left_fingertip" pos="-0.064644 -0.11346 0.24131" quat="0.563091 -0.433641 0.428161 0.558177" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Aruco_left_finger_Sticker" mesh="stretch_link_SG3_gripper_left_finger_aruco" pos="-0.064281 -0.10743 0.20778" quat="-0.689834 0.144293 0.280341 0.651704" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Generic_Black" mesh="stretch_link_SG3_gripper_right_finger_0" pos="-0.064848 -0.14867 0.063566" quat="-0.000563088 -0.707106 0.000563088 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_White_Plastic" mesh="stretch_link_SG3_gripper_right_finger_1" pos="-0.064848 -0.14867 0.063566" quat="-0.000563088 -0.707106 0.000563088 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Reflective_Metal" mesh="stretch_link_SG3_gripper_inner_finger" pos="-0.064857 -0.16023 -0.1142" quat="-0.425956 -0.564316 0.564762 -0.425621" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_suction_rubber" mesh="stretch_link_SG3_gripper_right_fingertip" pos="-0.064857 -0.16023 -0.1142" quat="0.429841 -0.561555 -0.561102 -0.430183" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Aruco_right_finger_Sticker" mesh="stretch_link_SG3_gripper_right_finger_aruco" pos="-0.064852 -0.15409 -0.080686" quat="-0.691278 0.147672 0.276753 0.65095" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Aruco_Shoulder_Sticker" mesh="stretch_link_aruco_shoulder" pos="-0.16024 0.12162 0.2865" quat="0.707107 0 0 0.707107" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_3D_Print_Black" mesh="stretch_link_head_pan_0" pos="0.0061 0 1.3552" quat="-1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Generic_Black" mesh="stretch_link_head_pan_1" pos="0.0061 0 1.3552" quat="-1 0 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Pantone_Cool_Gray_4_U" mesh="stretch_link_head_tilt_0" pos="0.0048 0.027762 1.3019" quat="-0.707107 -0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_3D_Print_Black" mesh="stretch_link_head_tilt_1" pos="0.0048 0.027762 1.3019" quat="-0.707107 -0.707107 0 0" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+            <geom material="stretch_Generic_Black" mesh="stretch_link_SE3_head_nav_cam" pos="0.0448 0.052362 1.2607" quat="-0.5 -0.5 -0.5 -0.5" type="mesh" contype="0" conaffinity="0" mass="0" group="0"/>
+        </body>
+    </bodies>
+</robot>

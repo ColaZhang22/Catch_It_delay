@@ -1,0 +1,24 @@
+%==============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+%==============================================================================
+
+This article presented an uplink-only edge--cloud system in which a remotely
+executed policy catches thrown objects from a camera stream reduced by two
+orders of magnitude. The robot transmits the smallest set of raw RGB-D patches
+that contains a fraction $\tau$ of the distribution predicted by its selector,
+so the number of transmitted patches follows the uncertainty of the selector
+and is zero when the object is not visible. Because the selector is trained
+against the pixel distribution of the object, the threshold corresponds to a
+coverage level. An entropy bound shows that any rule with this coverage has to
+send more patches when the selector is uncertain, which explains why fixed
+budgets fail at high entropy. On the server, a set Transformer that accepts a
+variable number of patches and a physics-based filter provide the position, the
+velocity and a delay-compensated state. In paired closed-loop tests, the system
+used 1/107 of the full-frame payload without a detectable loss in success rate,
+whereas a one-patch budget lost 7.7 points. An uplink delay of 40~ms was fully
+compensated, and at 120~ms, prediction retained 18 points more than the true
+state delayed by the same amount. In future work, we will evaluate the system
+on hardware with real depth noise, test it on links with jitter and packet loss
+where the payload determines the serialization delay, and reduce the remaining
+gap at contact by fine-tuning on closed-loop data.

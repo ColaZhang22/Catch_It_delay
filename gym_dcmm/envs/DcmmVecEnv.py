@@ -113,6 +113,9 @@ class DcmmVecEnv(gym.Env):
         object_eval=False,
         camera_name=["top", "wrist"],
         object_name="object",
+        n_distractors=0,
+        distractor_span=0.5,
+        distractor_style="distinct",
         env_time=2.5,
         steps_per_policy=20,
         img_size=(480, 640),
@@ -129,6 +132,18 @@ class DcmmVecEnv(gym.Env):
         self.render_mode = render_mode
         self.camera_name = camera_name
         self.object_name = object_name
+        # Visual distractors: extra thrown bodies the policy must NOT catch.
+        # Off by default, and when off nothing below runs, so the compiled model
+        # stays at nq=44/nv=42/nu=31 and every absolute index keeps its meaning.
+        self.n_distractors = int(n_distractors)
+        self.distractor_span = float(distractor_span)
+        self.distractor_style = distractor_style
+        self.distractor_names = [f"distractor{i}" for i in range(self.n_distractors)]
+        self.distractor_pos3d = np.zeros((self.n_distractors, 3))
+        self.distractor_q = np.tile(np.array([1.0, 0.0, 0.0, 0.0]), (max(self.n_distractors, 1), 1))
+        self.distractor_vel6d = np.zeros((self.n_distractors, 6))
+        self.target_lane = 0
+        self._distractor_adr = None
         self.imshow_cam = imshow_cam
         self.task = task
         self.img_size = img_size
@@ -150,6 +165,16 @@ class DcmmVecEnv(gym.Env):
         self.object_static_time = 0.75
         self.object_throw = False
         self.object_train = True
+        # Episode-level randomness. Set `episode_seed` before reset() to replay an
+        # exact episode: the object's throw, the PID gains and gravity then come
+        # from a dedicated stream instead of the global one, which is what makes
+        # two methods comparable on the same episodes (the global stream drifts,
+        # because how many numbers an episode draws depends on how long it runs).
+        self.episode_seed = None
+        # A queue lets a fixed evaluation set survive SyncVectorEnv's autoreset,
+        # which resets inside step() where the caller cannot intervene.
+        self.episode_seed_queue = []
+        self.episode_rng = np.random
         if object_eval: self.set_object_eval()
         self.Dcmm.model_xml_string = self._reset_object()
         self.Dcmm.model = mujoco.MjModel.from_xml_string(self.Dcmm.model_xml_string)
@@ -174,7 +199,7 @@ class DcmmVecEnv(gym.Env):
             self.Dcmm.viewer = mujoco.viewer.launch_passive(self.Dcmm.model, self.Dcmm.data, key_callback=env_key_callback)
             # Modify the view position and orientation
             self.Dcmm.viewer.cam.lookat[0:2] = [0, 1]
-            self.Dcmm.viewer.cam.distance = 5.0
+            self.Dcmm.viewer.cam.distance = 3.0
             self.Dcmm.viewer.cam.azimuth = 180
             # self.viewer.cam.elevation = -1.57
         else: self.Dcmm.viewer = None
@@ -304,7 +329,7 @@ class DcmmVecEnv(gym.Env):
         self.k_act = DcmmCfg.k_act
 
         # KEZHANG: Delay Buffer Params (Delay Model Params)
-        self.obs_delay_max = 10       # 最大延迟步数(覆盖最坏jitter)
+        self.obs_delay_max = 0        # mask experiment: disable observation delay
         self.object_obs_buffer = DynamicDelayBuffer(maxlen=self.obs_delay_max + 1)
         self.cur_obs_delay = 0
         self.video_writer = None
@@ -534,44 +559,143 @@ class DcmmVecEnv(gym.Env):
                 else:
                     object_mesh = DcmmCfg.object_mesh[object_id]
                     geom.set("mesh", object_mesh)
+        self._add_distractors(root)
         # Convert the XML element tree to a string
         xml_str = ET.tostring(root, encoding='unicode')
         
         return xml_str
 
+    # Distractor shapes and colours are deliberately NOT red: DcmmVecEnv's own
+    # preprocess_depth_with_mask keeps pixels with R>=5, G<=15, B<=15 inside 3 m,
+    # so a red distractor would enter the object mask and corrupt the depth input
+    # of every existing model. Same reason set_background.py bans red scenery.
+    DISTRACTOR_GEOMS = {
+        # colour tells the target apart from the distractors, so the image stays
+        # separable by a colour threshold; shape is the only other difference
+        "distinct": [
+            dict(type="sphere", size="0.028", rgba="0.12 0.35 0.95 1"),        # blue ball
+            dict(type="capsule", size="0.018 0.030", rgba="0.15 0.75 0.25 1"), # green capsule
+            dict(type="box", size="0.024 0.024 0.024", rgba="0.95 0.80 0.10 1"),  # yellow cube
+        ],
+        # same red as the target, so colour alone no longer identifies it and a
+        # red-threshold detector returns three blobs instead of one. NOTE: this
+        # also puts the distractors inside DcmmVecEnv.preprocess_depth_with_mask's
+        # object mask, so any pipeline that consumes that masked depth (rather
+        # than raw RGB patches) is invalid under this style.
+        "decoy": [
+            dict(type="sphere", size="0.024", rgba="1.0 0.0 0.0 1"),
+            dict(type="capsule", size="0.016 0.026", rgba="1.0 0.0 0.0 1"),
+            dict(type="cylinder", size="0.021 0.021", rgba="1.0 0.0 0.0 1"),
+        ],
+    }
+
+    def _add_distractors(self, root):
+        """Append the distractor bodies to <worldbody>, after 'object'.
+
+        Appending matters: a free joint declared after the object's own keeps the
+        object at qpos[37:44] / qvel[36:42], which MJ_DCMM.set_throw_pos_vel
+        writes by absolute index. The new joints land past those slices.
+        """
+        if self.n_distractors <= 0:
+            return
+        world = root.find("worldbody")
+        if world is None:
+            return
+        for i, name in enumerate(self.distractor_names):
+            table = self.DISTRACTOR_GEOMS[self.distractor_style]
+            spec = table[i % len(table)]
+            body = ET.SubElement(world, "body", {"name": name, "pos": "0 3.5 1.2"})
+            ET.SubElement(body, "inertial", {
+                "pos": "0 0 0", "quat": "1 0 0 0", "mass": "0.25",
+                "diaginertia": "7.33516e-05 7.33516e-05 7.33516e-05"})
+            ET.SubElement(body, "joint", {"name": name, "type": "free", "damping": "0.1"})
+            ET.SubElement(body, "geom", dict(
+                {"name": name, "solimp": "0.998 0.998 0.001", "solref": "0.001 1",
+                 "density": "100", "friction": "0.95 0.3 0.1", "group": "0",
+                 "condim": "4"}, **spec))
+
+    def _distractor_addresses(self):
+        """(qpos start, qvel start) per distractor, resolved by joint name."""
+        if self._distractor_adr is None:
+            self._distractor_adr = []
+            for name in self.distractor_names:
+                j = mujoco.mj_name2id(self.Dcmm.model, mujoco.mjtObj.mjOBJ_JOINT, name)
+                self._distractor_adr.append((int(self.Dcmm.model.jnt_qposadr[j]),
+                                             int(self.Dcmm.model.jnt_dofadr[j])))
+        return self._distractor_adr
+
+    def _write_distractors(self, released):
+        """Pin the distractors at their start pose, or hand them their throw."""
+        for i, (qadr, vadr) in enumerate(self._distractor_addresses()):
+            self.Dcmm.data.qpos[qadr:qadr + 3] = self.distractor_pos3d[i]
+            self.Dcmm.data.qpos[qadr + 3:qadr + 7] = self.distractor_q[i]
+            self.Dcmm.data.qvel[vadr:vadr + 6] = (self.distractor_vel6d[i] if released
+                                                  else np.zeros(6))
+
     def random_object_pose(self):
+        rng = self.episode_rng
         # Random Position
-        x = np.random.rand() - 0.5 # (-0.5, 0.5)
-        y = 2.2 + 0.3 * np.random.rand() # (2.2, 2.5)
+        x = rng.rand() - 0.5 # (-0.5, 0.5)
+        y = 2.2 + 0.3 * rng.rand() # (2.2, 2.5)
         # Low or High Starting Position
-        low_factor = False if np.random.rand() < 0.5 else True
+        low_factor = False if rng.rand() < 0.5 else True
         # low_factor = True
-        if low_factor: height = 0.7 + 0.3 * np.random.rand()# (0.7, 1.0)
-        else: height = 1.0 + 0.6 * np.random.rand() # (1.0, 1.6)
+        if low_factor: height = 0.7 + 0.3 * rng.rand()# (0.7, 1.0)
+        else: height = 1.0 + 0.6 * rng.rand() # (1.0, 1.6)
         # Random Velocity
-        r_vel = 1 + np.random.rand() # (1, 2)
-        alpha_vel = math.pi * (np.random.rand()*1/6 + 5/12) # alpha_vel = (5/12 * pi, 7/12 * pi)
-        # alpha_vel = math.pi * (np.random.rand()*1/3 + 1/3) # alpha_vel = (1/3 * pi, 2/3 * pi)
+        r_vel = 1 + rng.rand() # (1, 2)
+        alpha_vel = math.pi * (rng.rand()*1/6 + 5/12) # alpha_vel = (5/12 * pi, 7/12 * pi)
+        # alpha_vel = math.pi * (rng.rand()*1/3 + 1/3) # alpha_vel = (1/3 * pi, 2/3 * pi)
         v_lin_x = r_vel * math.cos(alpha_vel) # (-0.0, -0.5)
         v_lin_y = - r_vel * math.sin(alpha_vel) # (-0.5, -1.0)
-        v_lin_z = 0.5 * np.random.rand() + 2.0 # (2.0, 2.5)
+        v_lin_z = 0.5 * rng.rand() + 2.0 # (2.0, 2.5)
         if y > 2.25: v_lin_y -= 0.4
         if height < 1.0: v_lin_z += 1
         self.object_pos3d = np.array([x, y, height])
         self.object_vel6d = np.array([v_lin_x, v_lin_y, v_lin_z, 0.0, 0.0, 0.0])
         # Random Static Time
-        self.object_static_time = np.random.uniform(DcmmCfg.object_static[0], DcmmCfg.object_static[1])
+        self.object_static_time = rng.uniform(DcmmCfg.object_static[0], DcmmCfg.object_static[1])
         # Random Quaternion
-        r_obj_quat = R.from_euler('xyz', [0, np.random.rand()*1*math.pi, 0], degrees=False)
+        r_obj_quat = R.from_euler('xyz', [0, rng.rand()*1*math.pi, 0], degrees=False)
         self.object_q = r_obj_quat.as_quat()
+        self._place_lanes()
+
+    def _place_lanes(self):
+        """Put target and distractors in evenly spaced lanes across the x axis.
+
+        All of them leave from the same y and the same height and carry the same
+        velocity, so they fly parallel and stay side by side instead of crossing:
+        three lanes left / middle / right, one of which holds the real target.
+        Which lane that is, is drawn per episode -- a fixed lane would let a
+        policy succeed by always reaching for the middle.
+        """
+        if self.n_distractors <= 0:
+            return
+        rng = self.episode_rng
+        n = self.n_distractors + 1
+        span = self.distractor_span
+        lanes = np.linspace(-span, span, n) if n > 1 else np.zeros(1)
+        self.target_lane = int(rng.randint(n))
+        # the target keeps the y, height and velocity random_object_pose drew;
+        # only its x becomes a lane, so the throw stays in the trained envelope
+        self.object_pos3d[0] = lanes[self.target_lane]
+        others = [l for k, l in enumerate(lanes) if k != self.target_lane]
+        for i, x in enumerate(others):
+            self.distractor_pos3d[i] = np.array([x, self.object_pos3d[1],
+                                                 self.object_pos3d[2]])
+            self.distractor_vel6d[i] = self.object_vel6d
+            q = R.from_euler('xyz', [0, rng.rand() * math.pi, 0],
+                             degrees=False).as_quat()
+            self.distractor_q[i] = q
 
     
     def random_PID(self):
+        rng = self.episode_rng
         # Random the PID Controller Params in DCMM
-        self.k_arm = np.random.uniform(0, 1, size=6)
-        self.k_drive = np.random.uniform(0, 1, size=4)
-        self.k_steer = np.random.uniform(0, 1, size=4)
-        self.k_hand = np.random.uniform(0, 1, size=1)
+        self.k_arm = rng.uniform(0, 1, size=6)
+        self.k_drive = rng.uniform(0, 1, size=4)
+        self.k_steer = rng.uniform(0, 1, size=4)
+        self.k_hand = rng.uniform(0, 1, size=1)
         # Reset the PID Controller
         self.Dcmm.arm_pid.reset(self.k_arm*(DcmmCfg.k_arm[1]-DcmmCfg.k_arm[0])+DcmmCfg.k_arm[0])
         self.Dcmm.steer_pid.reset(self.k_steer*(DcmmCfg.k_steer[1]-DcmmCfg.k_steer[0])+DcmmCfg.k_steer[0])
@@ -612,11 +736,12 @@ class DcmmVecEnv(gym.Env):
         self.random_object_pose()
         self.Dcmm.set_throw_pos_vel(pose=np.concatenate((self.object_pos3d[:], self.object_q[:])),
                                     velocity=np.zeros(6))
+        if self.n_distractors: self._write_distractors(False)
         # TODO: TESTING
         # self.Dcmm.set_throw_pos_vel(pose=np.array([0.0, 0.4, 1.0, 1.0, 0.0, 0.0, 0.0]),
         #                             velocity=np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0]))
         # Random Gravity
-        self.Dcmm.model.opt.gravity[2] = -9.81 + 0.5*np.random.uniform(-1, 1)
+        self.Dcmm.model.opt.gravity[2] = -9.81 + 0.5*self.episode_rng.uniform(-1, 1)
         # Random PID
         self.random_PID()
         # Random Delay
@@ -626,6 +751,11 @@ class DcmmVecEnv(gym.Env):
         mujoco.mj_forward(self.Dcmm.model_arm, self.Dcmm.data_arm)
 
     def reset(self):
+        # a fixed seed replays an exact episode; None keeps the global stream
+        if self.episode_seed_queue:
+            self.episode_seed = self.episode_seed_queue.pop(0)
+        self.episode_rng = (np.random if self.episode_seed is None
+                            else np.random.RandomState(self.episode_seed))
 
         # KEZHANG: Reset the Delay Buffer
         self.object_obs_buffer.clear()
@@ -668,6 +798,8 @@ class DcmmVecEnv(gym.Env):
         info = self._get_info()
         # Rendering
         imgs = self.render()
+
+
         info['imgs'] = imgs
         ctrl_delay = np.array([len(self.action_buffer['base']),
                                len(self.action_buffer['arm']),
@@ -827,10 +959,13 @@ class DcmmVecEnv(gym.Env):
                 self.Dcmm.set_throw_pos_vel(pose=np.concatenate((self.object_pos3d[:], self.object_q[:])),
                                             velocity=np.zeros(6))
                 self.Dcmm.data.ctrl[-1] = self.random_mass * -self.Dcmm.model.opt.gravity[2]
+                if self.n_distractors: self._write_distractors(False)
             elif not self.object_throw:
                 self.Dcmm.set_throw_pos_vel(pose=np.concatenate((self.object_pos3d[:], self.object_q[:])),
                                             velocity=self.object_vel6d[:])
                 self.Dcmm.data.ctrl[-1] = 0.0
+                # released in the same substep as the target, so all three leave together
+                if self.n_distractors: self._write_distractors(True)
                 self.object_throw = True
 
             mujoco.mj_step(self.Dcmm.model, self.Dcmm.data)
@@ -889,6 +1024,15 @@ class DcmmVecEnv(gym.Env):
         self.info["ee_distance"] = info["ee_distance"]
         # Rendering
         imgs = self.render()
+
+
+        # TEMP: record viewer mp4 only when viewer rendering is explicitly selected.
+        # This keeps headless training from rendering and writing every frame.
+        if self.render_mode == "viewer":
+            if not hasattr(self, "_viewer_video_writer"):
+                import imageio
+                self._viewer_video_writer = imageio.get_writer("viewer_video.mp4", fps=int(self.fps))
+            self._viewer_video_writer.append_data(self._render_viewer_frame().astype(np.uint8))
         # Update the imgs
         info['imgs'] = imgs
         ctrl_delay = np.array([len(self.action_buffer['base']),
@@ -948,7 +1092,14 @@ class DcmmVecEnv(gym.Env):
         imgs_depth = np.zeros((0, self.img_size[0], self.img_size[1]))
         # imgs_rgb = np.zeros((self.img_size[0], self.img_size[1], 3))
         for camera_name in self.camera_name:
-            if self.render_mode == "human":
+            if self.render_mode == "viewer":
+                img = self._render_viewer_frame()
+                if self.imshow_cam:
+                    cv.imshow("viewer", cv.cvtColor(img, cv.COLOR_BGR2RGB))
+
+                img = np.expand_dims(img, axis=0)
+                imgs = np.concatenate((imgs, img), axis=0)
+            elif self.render_mode == "human":
                 self.mujoco_renderer.render(
                     self.render_mode, camera_name = camera_name
                 )
@@ -967,7 +1118,7 @@ class DcmmVecEnv(gym.Env):
                         self.video_writer.append_data(img.astype(np.uint8))
                     if self.imshow_cam:
                         cv.imshow(camera_name, cv.cvtColor(img, cv.COLOR_BGR2RGB))
-                        cv.waitKey(1)
+                        cv.waitKey(10)
                     # cv.imshow(camera_name, cv.cvtColor(img, cv.COLOR_BGR2RGB))
                     # cv.waitKey(1)
                 # Converts the depth array valued from 0-1 to real meters
@@ -977,7 +1128,7 @@ class DcmmVecEnv(gym.Env):
                         depth_norm = np.zeros(img.shape, dtype=np.uint8)
                         cv.convertScaleAbs(img, depth_norm, alpha=(255.0/img.max()))
                         cv.imshow(camera_name+"_depth", depth_norm)
-                        cv.waitKey(1)
+                        cv.waitKey(10)
                     img = np.expand_dims(img, axis=0)
             else:
                 img_rgb = self.mujoco_renderer.render(
@@ -1044,6 +1195,28 @@ class DcmmVecEnv(gym.Env):
             }
             # print("self.Dcmm.data.body('link6'):", self.Dcmm.data.body('link6'))
             observation, reward, terminated, truncated, info = self.step(actions_dict)
+            if hasattr(self, "_viewer_video_writer"):
+                self._viewer_video_writer.close()
+    # KEZHANG: Get the viewer camera
+    def _get_viewer_camera(self):
+        if self.Dcmm.viewer is not None:
+            return self.Dcmm.viewer.cam   # 实时跟随你在窗口里调的视角
+        cam = mujoco.MjvCamera()
+        cam.type = mujoco.mjtCamera.mjCAMERA_FREE
+        cam.lookat[:] = [0, 1, 0]
+        cam.distance = 5.0
+        cam.azimuth = 180
+        cam.elevation = -20   # 可按 viewer 默认视角微调
+        return cam
+    def _render_viewer_frame(self):
+        if not hasattr(self, "_viewer_renderer"):
+            self._viewer_renderer = mujoco.Renderer(
+                self.Dcmm.model, height=480, width=640
+            )
+        self._viewer_renderer.update_scene(
+            self.Dcmm.data, camera=self._get_viewer_camera()
+        )
+        return self._viewer_renderer.render()  # RGB, HxWx3
 
 if __name__ == "__main__":
     os.chdir('../../')

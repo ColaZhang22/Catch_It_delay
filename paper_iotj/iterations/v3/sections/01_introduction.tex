@@ -1,0 +1,106 @@
+%==============================================================================
+\section{Introduction}
+\label{sec:intro}
+%==============================================================================
+
+\IEEEPARstart{I}{n} the Internet of Robotic Things~\cite{simoens2018iort} and in
+cloud and fog robotics~\cite{kehoe2015cloud,ichnowski2023fogros2}, a robot
+offloads its most expensive computation, such as perception models, state
+estimators and learned control policies, to an edge or cloud server over a
+wireless link. The server can run models that exceed the power and memory
+budget of the robot, update them without modifying the robot, and share data
+across a fleet. Several studies in this journal have examined how such
+offloading interacts with network and computing resources in robot estimation
+and control~\cite{spatharakis2023resource,bharti2022corol,ma2022iiotvisual}.
+
+When the offloaded task is closed-loop visual control, the camera stream must
+also be sent over the uplink, and its rate becomes the main obstacle. A single
+$224\times224$ RGB-D stream with 8-bit color and 16-bit depth at a control rate
+of 25~Hz amounts to 50~Mb/s before compression. In deployed cellular networks,
+the uplink is shared among users, its throughput varies, and it is much slower
+than the downlink~\cite{narayanan2020first5g}. Video codecs reduce the rate, but
+they allocate bits according to perceptual quality over the whole frame, and
+most of the frame is irrelevant to the controller. In the task studied here, a
+thrown object occupies 16 of the 50{,}176 pixels at release. In addition, a
+frame that cannot be transmitted within one control period reaches the server
+late, which in a fast control loop adds to the estimation error.
+
+Task-oriented and semantic communication~\cite{gunduz2023beyond,xie2021deepsc,shao2022ib}
+addresses this mismatch by transmitting the information required by the task of
+the receiver instead of a faithful copy of the source. For images, a direct way
+to do so is to transmit only the informative regions. Region-of-interest
+offloading for video analytics~\cite{liu2019edgear,du2020dds,wang2023eva} and
+attention-aware patch selection for collaborative Vision Transformer
+inference~\cite{im2024attention}, the latter published in this journal and the
+work closest to ours, have shown that a small model on the device can select
+the patches needed by a large model on the server, and that the number of
+patches can vary from image to image. These systems were evaluated on open-loop
+tasks, in which one image is mapped to one label and performance is measured by
+accuracy. Closed-loop control differs from this setting in three respects.
+First, the relevant region is small and moves from frame to frame, and when the
+object is occluded or out of view, there is no patch worth sending. Second, the
+controller needs the velocity of the object, which cannot be obtained from a
+single frame. Position errors of a few millimeters turn into velocity errors
+after differentiation, and in our preliminary tests a velocity bias of 10\%
+alone reduced the catch success rate by 13--32 points. Third, a measurement that
+arrives late can be less useful than a noisier one that arrives on time, so the
+receiver has to account for delay as well as for content.
+
+In this article, we design and analyze an edge--cloud system for this setting.
+The test case is a mobile manipulator with a dexterous hand that catches thrown
+objects~\cite{zhang2025catchit} while its control policy runs on a remote
+server. The robot runs only a selector with 36k parameters on a $56\times56$
+thumbnail and keeps no state between frames. The components that need memory,
+namely the filter and the delay compensation, run on the server. The selector
+outputs a softmax over the 196 image patches and an additional ``absent'' class,
+and it is trained to predict the fraction of the object's pixels in each patch.
+The robot transmits the smallest set of raw RGB-D patches whose softmax mass
+reaches a threshold $\tau$. This set contains one patch when the selector output
+is concentrated, several patches when it is spread out, and no patch when the
+object is not visible. On the server, a set Transformer estimates the 3-D
+position of the object and a calibrated uncertainty from the received patches,
+whose number changes from frame to frame. A physics-based extended Kalman filter
+(EKF) then estimates the velocity, compensates for the uplink delay by
+prediction, and passes the state to a frozen control policy that was trained
+with the true object state. The downlink carries only the action.
+
+The main contributions of this article are summarized as follows.
+\begin{itemize}
+\item We propose an uplink-only edge--cloud architecture for closed-loop visual
+      control (Section~\ref{sec:method}). The robot performs 18.5 million
+      multiply--accumulate operations (MMAC) per frame and keeps no state,
+      while filtering and delay compensation run on the server. We also show
+      experimentally that a prior sent back to the robot over the downlink,
+      which would require a feedback channel, does not improve the success rate
+      (Section~\ref{sec:res-prior}).
+\item We propose an entropy-adaptive transmission rule and analyze its
+      properties (Sections~\ref{sec:selector} and~\ref{sec:analysis}). Since the
+      selector is trained against the pixel distribution of the object, its
+      optimum is calibrated, and the threshold rule covers at least a fraction
+      $\tau$ of the object in expectation. We further prove that the size of
+      any set with this coverage grows with the exponential of the selector
+      entropy, so that a fixed budget leaves part of the object untransmitted
+      when the entropy is high.
+\item We design a server-side receiver that accepts a variable number of
+      patches and compensates for delay with a physical model
+      (Sections~\ref{sec:measure}--\ref{sec:delaycomp}). We split the delay
+      penalty into a blind interval after each unpredictable event, which no
+      receiver can remove, and a remainder that prediction removes.
+\item We evaluate the system in closed loop on 300 held-out test episodes with
+      paired statistical tests (Section~\ref{sec:results}). The system
+      transmits 1.84 patches (2.35~KB) per frame, 1/107 of the full RGB-D frame,
+      without a statistically detectable loss in success rate relative to
+      full-frame transmission. The results explain why a fixed one-patch budget
+      fails, and a sweep of the uplink delay from 0 to 120~ms separates the
+      part of the loss that prediction recovers from the part it cannot.
+\end{itemize}
+
+The remainder of this article is organized as follows.
+Section~\ref{sec:related} reviews related work. Section~\ref{sec:system}
+describes the system model and formulates the problem. Section~\ref{sec:method}
+presents the edge selector and its analysis, the server-side measurement
+network, the physics-based filter and the delay compensation.
+Section~\ref{sec:setup} describes the experimental setup, and
+Section~\ref{sec:results} reports the results. Section~\ref{sec:discussion}
+discusses the limitations, and Section~\ref{sec:conclusion} concludes the
+article.

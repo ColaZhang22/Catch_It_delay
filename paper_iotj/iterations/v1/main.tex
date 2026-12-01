@@ -1,0 +1,84 @@
+%% IEEE Internet of Things Journal manuscript (IEEEtran, journal mode).
+%% Build:  latexmk -pdf main.tex      (or: pdflatex, bibtex, pdflatex, pdflatex)
+\documentclass[journal]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+
+\graphicspath{{figures/}}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\newtheorem{remark}{Remark}
+
+% notation used throughout
+\newcommand{\Kt}{K_t}
+\newcommand{\pabs}{p_{\mathrm{abs}}}
+\newcommand{\SR}{\mathrm{SR}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\pp}{\,\mathrm{pp}}
+
+\begin{document}
+
+\title{Entropy-Adaptive Patch Uplink for Edge--Cloud Robotic Catching Under Bandwidth and Delay Constraints}
+
+\author{First~A.~Author,~\IEEEmembership{Student Member,~IEEE,}
+        Second~B.~Author,
+        and~Third~C.~Author,~\IEEEmembership{Member,~IEEE}%
+\thanks{Manuscript received Month DD, 2026. (Corresponding author: Third C. Author.)}%
+\thanks{The authors are with the Department of XXX, University of XXX, City XXX, Country (e-mail: xxx@xxx.xxx).}}
+
+\markboth{IEEE Internet of Things Journal,~Vol.~XX, No.~X, Month~2026}%
+{Author \MakeLowercase{\textit{et al.}}: Entropy-Adaptive Patch Uplink for Edge--Cloud Robotic Catching}
+
+\maketitle
+
+\begin{abstract}
+Offloading perception and control of a mobile robot to an edge or cloud server
+turns its camera into an uplink bottleneck: an uncompressed $224\times224$
+RGB-D stream at 25~Hz needs 50~Mb/s, and the closed control loop tolerates
+almost no delay. We study this problem in a demanding instance, a mobile
+manipulator with a dexterous hand that catches objects thrown at it, whose
+policy runs remotely. The robot runs only a 36k-parameter selector that predicts,
+from a thumbnail, how the object's pixels are shared among the 196 image
+patches, together with an explicit ``absent'' class. It transmits the smallest
+set of raw RGB-D patches that holds a fraction $\tau$ of this distribution,
+so the number of patches per frame follows the selector's entropy, and drops to
+zero when the object is not visible. On the server, a set Transformer measures
+the object's 3-D position and uncertainty from however many patches arrived,
+and a physics-based extended Kalman filter recovers its velocity, compensates
+uplink delay by prediction, and feeds a frozen control policy. We show that, at
+the population optimum of the training loss, the selected set covers an
+expected fraction $\tau$ of the object, and that any such set must grow with
+the exponential of the entropy. In 300 paired closed-loop test episodes the
+system sends 1.84 patches (2.35~KB) per frame, 1/107 of the full frame, while
+its catch success (0.807) is statistically indistinguishable from full-frame
+transmission (0.823); a fixed one-patch budget loses 7.7 percentage points. A
+40~ms uplink delay is fully compensated, and at 120~ms the filter retains
+18~points more success than a perfect but delayed state.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Cloud robotics, edge--cloud collaboration, Internet of Robotic Things,
+task-oriented communication, adaptive transmission, entropy, extended Kalman
+filter, communication delay.
+\end{IEEEkeywords}
+
+\input{sections/01_introduction}
+\input{sections/02_related}
+\input{sections/03_system}
+\input{sections/04_method}
+\input{sections/05_setup}
+\input{sections/06_results}
+\input{sections/07_discussion}
+\input{sections/08_conclusion}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

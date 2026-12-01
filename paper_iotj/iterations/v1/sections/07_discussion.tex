@@ -1,0 +1,54 @@
+%==============================================================================
+\section{Discussion and Limitations}
+\label{sec:discussion}
+%==============================================================================
+
+\emph{Why send pixels rather than a position?} With an RGB-D camera on board,
+the robot could localize the object itself and send 12~bytes. In this task the
+server-side measurement is light (about 7~MMAC per frame), so the argument for
+offloading it rests on other grounds: raw evidence lets the server update or
+replace its models, fuse the patches with other tasks, and audit failures
+without redeploying robot software, and the robot needs no copy of any model
+beyond an 18.5~MMAC selector. The design also degrades gracefully toward the
+12-byte extreme, since one patch is about 1.3~KB. We did not evaluate an
+on-board localization baseline in closed loop, and a full account of this
+trade-off, including energy, is left for future work.
+
+\emph{Raw patches and codecs.} Payloads are counted as uncompressed 8-bit RGB
+and 16-bit depth. Patch selection is orthogonal to entropy coding, and lossless
+compression of the selected patches would reduce the payload further.
+Conventional video codecs are a different matter: they allocate bits to
+perceptual quality over the whole frame, and a few-pixel object is among the
+first things a low-rate encoding removes. A closed-loop comparison against
+codecs at equal rate is an important next step.
+
+\emph{Delay model.} We modeled a fixed one-way delay on the visual channel,
+with in-order delivery and fresh proprioception, as the simulator's delay model
+does. In a deployed system proprioception would share the uplink, the delay
+would jitter, packets could be lost, and the serialization time would depend
+on $K_t$ (Table~\ref{tab:payload}); intermittent arrivals are handled by the
+filter's prediction step, but their effect on success was not measured. The
+policy was trained without delay. Training it with the simulator's
+observation-delay module would let it act conservatively during the blind
+interval of Remark~\ref{rem:blind}, which no receiver can remove, while the
+late attachment at contact can be fixed on the server alone by checking the
+\emph{predicted} trajectory against the current wrist pose.
+
+\emph{Statistical power and reproducibility.} With 300 episodes per
+configuration, differences of 3--4 points between compressed configurations
+and the full frame cannot be resolved; the headline comparisons should be
+repeated with at least 1{,}000 episodes. Episodes are individually seeded, but
+we found that configurations evaluated one after another in the same process
+are not fully independent, because a small amount of simulator state carries
+over between configurations: re-running the proposed configuration on its own
+changed the outcome of 5 of 20 inspected episodes, although runs in a fixed
+order are bit-reproducible. This adds noise to the paired tests of
+Table~\ref{tab:main}, making them conservative, but does not bias the success
+rates. The delay study therefore ran every configuration in a fresh process.
+
+\emph{Simulation.} All results are in simulation with exact depth, one
+background and a fixed object color, and the remaining gap to the teacher comes
+from hand occlusion, which the measurement network was not specifically
+trained for. Real RGB-D noise, holes and flying pixels, varied scenes, and
+closed-loop fine-tuning on contact frames~\cite{ross2011dagger} are the main
+steps toward a physical system.

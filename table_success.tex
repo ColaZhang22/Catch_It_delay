@@ -1,0 +1,81 @@
+%==============================================================================
+% Latest closed-loop success rates.  Supersedes tab:main in paper_draft.tex.
+% Sources, all under outputs/visual_eval/:
+%   E0_teacher_fixed.json, final_100k_keep{0,32,8,4}.json   (n=300, seed 12345)
+%   sel_{random,guided,oracle}_k{32,8}.json                 (n=200)
+%   per_episode.json                                        (n=200)
+% Checkpoint: outputs/vp_rec_100k/best.pth, epoch 366.
+%==============================================================================
+\begin{table*}[t]
+\caption{Closed-loop success, current checkpoint. Intervals are Wilson score
+$95\%$. The upper block is a paired comparison: all four arms run the identical
+$300$-episode set (seed $12345$), so rows differ only in the policy. Patch
+budgets in the upper block are filled \emph{uniformly at random}, which is the
+lower bound for any selection policy. Errors are measured over all frames of
+the run, not only successful episodes.}
+\label{tab:success}
+\centering
+\begin{tabular}{llrrlrr}
+\toprule
+Arm & Selection & $K$ & B/frame & \texttt{success\_strict} & Position err. & Velocity err. \\
+\midrule
+\multicolumn{7}{l}{\emph{Paired set, $n = 300$}} \\
+Privileged teacher & --- & --- & $120$ & $\mathbf{0.813}$ $[0.765, 0.853]$ & --- & --- \\
+Recurrent student & random & $196$ & $150{,}528$ & $0.293$ $[0.245, 0.347]$ & $0.0389$\,m & $0.199$\,m/s \\
+Recurrent student & random & $32$  & $24{,}608$  & $0.173$ $[0.135, 0.220]$ & $0.0888$\,m & $0.346$\,m/s \\
+Recurrent student & random & $8$   & $6{,}152$   & $0.040$ $[0.023, 0.069]$ & $0.2138$\,m & $0.595$\,m/s \\
+Recurrent student & random & $4$   & $3{,}076$   & $0.030$ $[0.016, 0.056]$ & $0.2791$\,m & $0.678$\,m/s \\
+\midrule
+\multicolumn{7}{l}{\emph{Selection arms, $n = 200$; hit rate is the fraction of
+visible frames whose object patch was transmitted}} \\
+\addlinespace[1pt]
+Recurrent student & random & $32$ & $24{,}608$ & $0.185$ $[0.137, 0.245]$ & $0.0921$\,m & $0.341$\,m/s \\
+Recurrent student & heatmap-guided & $32$ & $24{,}608$ & $0.215$ $[0.164, 0.277]$ & $0.0754$\,m & $0.243$\,m/s \\
+Recurrent student & oracle patch & $32$ & $24{,}608$ & $0.200$ $[0.150, 0.261]$ & $0.0721$\,m & $0.248$\,m/s \\
+\addlinespace[2pt]
+Recurrent student & random & $8$ & $6{,}152$ & $0.065$ $[0.038, 0.108]$ & $0.1991$\,m & $0.556$\,m/s \\
+Recurrent student & heatmap-guided & $8$ & $6{,}152$ & $0.120$ $[0.082, 0.172]$ & $0.1645$\,m & $0.413$\,m/s \\
+Recurrent student & oracle patch & $8$ & $6{,}152$ & $0.120$ $[0.082, 0.172]$ & $0.0957$\,m & $0.338$\,m/s \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[t]
+\caption{Hit rate and success for the three selection policies. Raising the hit
+rate does not buy proportional success: at $K{=}32$ a $5.7\times$ hit-rate gain
+moves success by $3$\,pp, inside the interval.}
+\label{tab:hit}
+\centering
+\begin{tabular}{llrrr}
+\toprule
+$K$ & Selection & Hit rate & Position err. & \texttt{success\_strict} \\
+\midrule
+$32$ & random         & $0.157$ & $0.0921$\,m & $0.185$ \\
+$32$ & heatmap-guided & $0.892$ & $0.0754$\,m & $0.215$ \\
+$32$ & oracle patch   & $1.000$ & $0.0721$\,m & $0.200$ \\
+\midrule
+$8$  & random         & $0.042$ & $0.1991$\,m & $0.065$ \\
+$8$  & heatmap-guided & $0.436$ & $0.1645$\,m & $0.120$ \\
+$8$  & oracle patch   & $0.685$ & $0.0957$\,m & $0.120$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Success against per-episode position RMSE, $n = 200$ at $K{=}196$,
+quintile bins. Success is not a graded function of accuracy: it is a threshold
+at $\approx 0.04$\,m.}
+\label{tab:cliff}
+\centering
+\begin{tabular}{lrr}
+\toprule
+Per-episode position RMSE & $n$ & \texttt{success\_strict} \\
+\midrule
+$0.0151$--$0.0305$\,m & $40$ & $0.875$ \\
+$0.0305$--$0.0413$\,m & $40$ & $0.600$ \\
+$0.0413$--$0.0552$\,m & $40$ & $0.050$ \\
+$0.0552$--$0.0775$\,m & $40$ & $0.025$ \\
+$0.0775$--$0.1425$\,m & $40$ & $0.000$ \\
+\bottomrule
+\end{tabular}
+\end{table}

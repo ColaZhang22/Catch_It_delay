@@ -1,0 +1,391 @@
+%==============================================================================
+\section{Proposed Framework}
+\label{sec:method}
+%==============================================================================
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_system}
+\caption{System overview. The robot runs only the edge selector and the budget
+rule, and it transmits $K_t$ raw RGB-D patches per frame ($K_t=0$ when the
+object is not visible) together with 108~B of proprioception. The physics-based
+filter and the delay compensation run on the server, and the downlink carries
+only the action. Colors indicate the components described in
+Section~\ref{sec:selector} (blue), Section~\ref{sec:measure} (orange) and
+Sections~\ref{sec:ekf}--\ref{sec:delaycomp} (green).}
+\label{fig:system}
+\end{figure*}
+
+Fig.~\ref{fig:system} shows the overall pipeline. The two learned components,
+the edge selector and the server-side measurement network, both compute a
+softmax over patches, and both are trained toward the same target, the share of
+the object's pixels in each patch. The entropy of either softmax can therefore
+be interpreted in the same way, and the analysis in Section~\ref{sec:analysis}
+relies on this. Algorithm~\ref{alg:frame} summarizes the operations performed
+on the robot and on the server at each control step.
+
+\begin{algorithm}[t]
+\caption{Per-frame operation at control step $t$ with uplink delay $d$}
+\label{alg:frame}
+\begin{algorithmic}[1]
+\Statex \textbf{Robot (edge)}
+\State Capture an RGB-D frame and form the $56\times56$ thumbnail
+\State $\rho\gets$ selector(thumbnail);\ \ $w_i\gets\rho_i/(1-\pabs)$
+\State $K_t\gets$ rule~\eqref{eq:budget};\ \ $\mathcal{K}_t\gets$ indices of the $K_t$ largest $w_i$
+\State Send the patches in $\mathcal{K}_t$ with their indices, the camera and wrist
+       poses, and proprioception
+\Statex \textbf{Server}
+\State Receive the packet captured at step $t-d$
+\If{it holds at least one patch}
+  \State $(\hat u,\hat z,\sigma_{uv},\sigma_z,\mathit{found})\gets$ measurement network
+\EndIf
+\If{a patch arrived and $\mathit{found}>\tfrac12$}
+  \State $(m,\Sigma)\gets$ back-projection and~\eqref{eq:meas-cov}
+  \State Filter update with $(m,\Sigma)$ and the capture-time wrist pose
+\Else
+  \State Filter prediction only
+\EndIf
+\State $\hat p_t\gets$ $d$-step prediction~\eqref{eq:predict}, or current wrist pose
+       and offset if attached
+\State $\hat s^{\mathrm{o}}_t\gets$ position and finite-difference velocity in the
+       policy frame
+\State $a_t\gets\pi_T\big([s^{\mathrm{p}}_t;\hat s^{\mathrm{o}}_t]\big)$; send $a_t$ to the robot
+\end{algorithmic}
+\end{algorithm}
+
+%------------------------------------------------------------------------------
+\subsection{Edge Selector and Entropy-Adaptive Budget}
+\label{sec:selector}
+
+\subsubsection{Input and Network}
+The input to the selector is a $56\times56$ thumbnail of the frame, consisting
+of average-pooled RGB and min-pooled depth. The depth is converted to inverse
+depth, so that near objects have large values and missing returns are mapped to
+zero. Six $3\times3$ convolution--batch-normalization--ReLU layers with 16, 16,
+32, 32, 32 and 32 channels and strides 1, 1, 2, 2, 1, 1 reduce the thumbnail to
+a $14\times14$ map aligned with the patch grid. A $1\times1$ convolution
+produces one logit per patch, and a linear layer applied to the globally
+max-pooled map produces the logit of the absent class. The network has
+35{,}666 parameters and requires 18.5~MMAC per frame. A fifth input channel can
+carry a prior map. It is set to zero in the proposed system (see
+Section~\ref{sec:res-prior}).
+
+\subsubsection{Training Target}
+Let $n_i$ be the number of object pixels in patch $i$. A frame is labeled as
+\emph{present} if $\sum_i n_i\geq 2$. The training target over the $N+1$ classes
+is
+\begin{equation}
+y_i = \frac{n_i}{\sum_j n_j}\ \ (i\leq N),\quad y_{\mathrm{abs}}=0
+\quad\text{if present};\qquad
+y_{\mathrm{abs}}=1\ \ \text{otherwise}.
+\label{eq:target}
+\end{equation}
+The softmax output $\rho$ of the selector ranges over the same $N+1$ classes,
+and the selector is trained with the cross-entropy
+$\ell(\rho,y)=-\sum_c y_c\log\rho_c$.
+
+\subsubsection{Budget Rule}
+At run time, let $\pabs$ denote the absent probability and
+$w_i=\rho_i/(1-\pabs)$ the patch distribution renormalized without the absent
+class. Its entropy $H(w)=-\sum_i w_i\ln w_i$ and its perplexity $e^{H(w)}$, which
+can be read as the effective number of candidate patches, measure how uncertain
+the selector is about the location of the object. With
+$w_{(1)}\geq w_{(2)}\geq\cdots$ denoting the sorted weights, the robot transmits
+the top $K_t$ patches, where
+\begin{equation}
+K_t=\begin{cases}
+0, & \pabs>\tfrac12,\\[2pt]
+\min\Big\{K_{\max},\ \min\big\{k:\sum_{j\leq k}w_{(j)}\geq\tau\big\}\Big\}, & \text{otherwise.}
+\end{cases}
+\label{eq:budget}
+\end{equation}
+The rule has a single parameter $\tau$ and does not specify a target rate. In
+practice, the robot sends one patch when the object lies well inside one cell,
+two to four patches when the object straddles cell borders or is small and far
+away, and none when it is occluded or out of view. The cumulative-mass form
+of~\eqref{eq:budget} is not new and is the same as that of the attention-sum
+rule in~\cite{im2024attention}. The difference lies in the training
+target~\eqref{eq:target}, which gives the threshold the meaning stated in
+Proposition~\ref{prop:calib}. The cap $K_{\max}=16$ bounds the worst-case
+payload (Table~\ref{tab:payload}) and was never reached in our experiments. We
+set $\tau=0.95$ before the closed-loop experiments. Among the tested
+thresholds, it is the smallest one whose coverage on the validation data
+reaches 99\% (Table~\ref{tab:offline}).
+
+%------------------------------------------------------------------------------
+\subsection{Analysis of the Adaptive Budget}
+\label{sec:analysis}
+
+We now give two properties of rule~\eqref{eq:budget}. The first shows that
+$\tau$ is a coverage level. The second shows that high coverage at high entropy
+requires many patches.
+
+\begin{proposition}[Calibrated coverage]
+\label{prop:calib}
+Let $\rho^\star(x)$ minimize the conditional risk $\E[\ell(\rho,y)\mid x]$ over
+the simplex for an input $x$ with $P(\text{present}\mid x)>0$, and let
+$w^\star_i=\rho^\star_i/(1-\rho^\star_{\mathrm{abs}})$. Then
+$w^\star_i=\E[y_i\mid x,\text{present}]$. Consequently, for any set
+$S$ of patches, the expected fraction of the object's pixels that $S$ covers is
+$\sum_{i\in S}w^\star_i$. In particular, a selector at this optimum that applies
+rule~\eqref{eq:budget} with $K_t<K_{\max}$ covers in expectation at least a
+fraction $\tau$ of the object.
+\end{proposition}
+
+\begin{IEEEproof}
+$\E[\ell(\rho,y)\mid x]=-\sum_c\E[y_c\mid x]\log\rho_c$, which by Gibbs'
+inequality is minimized over the simplex by $\rho^\star_c=\E[y_c\mid x]$. Since
+$y_i=0$ for $i\leq N$ when the object is absent,
+$\rho^\star_i=P(\text{present}\mid x)\,\E[y_i\mid x,\text{present}]$, and
+$\rho^\star_{\mathrm{abs}}=1-P(\text{present}\mid x)$. Dividing gives the first
+claim. The fraction of object pixels covered by $S$ is $\sum_{i\in S}y_i$, and
+its conditional expectation is $\sum_{i\in S}w^\star_i$, which is at least
+$\tau$ for the set chosen by~\eqref{eq:budget} by construction.
+\end{IEEEproof}
+
+\begin{proposition}[Entropy lower bound]
+\label{prop:entropy}
+Let $w$ be any distribution over $N$ patches and $S$ any set of $K$ patches
+with mass $\beta=\sum_{i\in S}w_i\in(0,1)$. Then
+\begin{equation}
+H(w)\leq H_b(\beta)+\beta\ln K+(1-\beta)\ln(N-K),
+\label{eq:entropy-bound}
+\end{equation}
+where $H_b(\beta)=-\beta\ln\beta-(1-\beta)\ln(1-\beta)$ is the binary entropy.
+\end{proposition}
+
+\begin{IEEEproof}
+Let $I\sim w$ and $Z=\mathbb{1}[I\in S]$. By the chain rule,
+$H(w)=H(I)=H(Z)+H(I\mid Z)\leq H_b(\beta)+\beta\ln K+(1-\beta)\ln(N-K)$,
+because given $Z$ the index ranges over $K$ or $N-K$ values.
+\end{IEEEproof}
+
+\begin{corollary}
+\label{cor:budget}
+For $\tau\geq\tfrac12$, any set holding mass at least $\tau$, in particular
+the set chosen by~\eqref{eq:budget}, satisfies
+\begin{equation}
+K_t\ \geq\ \frac{e^{H(w)}}{2\,N^{1-\tau}} .
+\label{eq:budget-bound}
+\end{equation}
+For a fixed budget $K$, the mass left outside any set of $K$ patches satisfies
+\begin{equation}
+1-\beta\ \geq\ \frac{H(w)-\ln(2K)}{\ln N}.
+\label{eq:miss-bound}
+\end{equation}
+\end{corollary}
+
+\begin{IEEEproof}
+If $\beta=1$ then $H(w)\leq\ln K$ and~\eqref{eq:budget-bound} holds. Otherwise
+apply~\eqref{eq:entropy-bound} with $H_b(\beta)\leq\ln2$, $\beta\ln K\leq\ln K$
+and $(1-\beta)\ln(N-K)\leq(1-\tau)\ln N$ to obtain
+$H(w)\leq\ln(2K)+(1-\tau)\ln N$, which rearranges to~\eqref{eq:budget-bound}.
+For~\eqref{eq:miss-bound}, bound $(1-\beta)\ln(N-K)\leq(1-\beta)\ln N$
+instead.
+\end{IEEEproof}
+
+For $N=196$ and $\tau=0.95$, \eqref{eq:budget-bound} gives $K_t\geq e^{H}/2.60$.
+For any selector, a coverage target thus requires a budget that grows at least
+in proportion to the perplexity. Combined with Proposition~\ref{prop:calib},
+\eqref{eq:miss-bound} implies that a calibrated selector with a fixed budget is
+expected to miss a fraction of the object that grows linearly with $H$. Both
+bounds are necessary conditions and are not tight. Section~\ref{sec:res-entropy}
+shows that the measured budget closely follows $e^{H}$ (correlation 0.938) and
+that the fixed one-patch budget misses considerably more of the object than
+\eqref{eq:miss-bound} requires.
+
+%------------------------------------------------------------------------------
+\subsection{Server-Side Measurement Network}
+\label{sec:measure}
+
+\subsubsection{Patch Tokens}
+Each received patch $i\in\mathcal{K}_t$ is a 4-channel $16\times16$ array (RGB
+in $[0,1]$ and depth in meters). It is flattened to $x_i\in\R^{1024}$ and
+embedded as
+\begin{equation}
+\xi_i = W_e x_i + e_{\mathrm{pos}}[i],
+\end{equation}
+where $e_{\mathrm{pos}}$ is a learned embedding indexed by the \emph{grid}
+position of the patch. A class token is prepended, and the resulting set is
+processed by a four-layer pre-norm Transformer encoder (width 128, four heads,
+feed-forward width 256) with a key-padding mask. Since positions are encoded by
+the grid index and the attention is masked, the output does not depend on the
+order in which the patches arrive and is defined for any $K_t\geq1$. Frames
+with different $K_t$ can be processed in one batch with padding. When $K_t=0$,
+the network is skipped and the filter performs only a prediction step.
+
+\subsubsection{Patch Softmax and Object Masks}
+A linear score applied to each output token $h_i$ gives a softmax over the
+received set,
+\begin{equation}
+w^{\mathrm{c}}_i=\frac{\exp(\theta^\top h_i)}{\sum_{j\in\mathcal{K}_t}\exp(\theta^\top h_j)},
+\qquad i\in\mathcal{K}_t ,
+\label{eq:cloud-softmax}
+\end{equation}
+which is trained toward the pixel-share target~\eqref{eq:target} restricted to
+the received patches. A small convolutional head (three $3\times3$ layers of
+width 24) takes each patch together with an 8-dimensional context vector from
+its token and predicts a soft object mask $q_i\in[0,1]^{16\times16}$. From the
+mask, we compute the offset $\delta_i$ of the mask centroid within the patch
+and a robust surface depth $\zeta_i$, defined as the mean depth of the mask
+pixels that lie within 6~cm of their median. This removes background pixels at
+the object boundary. The pixel position and the surface depth are then obtained
+as first moments of the patch softmax,
+\begin{equation}
+\hat u_t=\sum_{i\in\mathcal{K}_t}w^{\mathrm{c}}_i\big(c(i)+\delta_i\big),
+\qquad
+\hat\zeta_t=\sum_{i\in\mathcal{K}_t}w^{\mathrm{c}}_i\,\zeta_i ,
+\label{eq:moments}
+\end{equation}
+where $c(i)$ is the pixel center of grid cell $i$. With the true pixel shares
+$y_i$ and the true per-patch centroids $\bar\delta_i$,
+$\sum_i y_i(c(i)+\bar\delta_i)$ equals the pixel centroid of the object, so
+the softmax weights enter the position estimate directly. When the shares are
+similar, $H(w^{\mathrm{c}})$ is close
+to the logarithm of the number of patches that the object straddles. A readout
+MLP on the class token and five summary statistics (mask area, $\hat\zeta_t$,
+apparent radius, $H(w^{\mathrm{c}})$ and the weighted mask area) adds a
+correction of at most 2~px to $\hat u_t$. It also converts the surface depth to
+the center depth $\hat z_t=\hat\zeta_t+0.02+0.06\,\mathrm{sigm}(\cdot)$~m,
+where $\mathrm{sigm}$ is the logistic function, and predicts the log standard
+deviations $\sigma_{uv}$ (pixels) and $\sigma_z$ (meters). A linear head on the
+class token predicts whether the object is among the received patches
+(\emph{found}). The network has 0.72~M parameters and requires about 4.0~MMAC
+per received patch, most of which is spent in the mask head.
+
+\subsubsection{Training}
+Each training frame provides 33 candidate patches, namely the $5\times5$ window
+around the object and eight randomly chosen distant patches. For each sample,
+the set of received candidates is drawn independently. With probability 0.65 it
+contains all patches with object pixels plus random extra patches, with
+probability 0.15 only part of the object patches, and with probability 0.20
+none of them. The total number $K$ is drawn log-uniformly from $[1,33]$, so
+that small sets are well represented in training. The loss is
+\begin{equation}
+\mathcal{L}=\mathcal{L}_{\mathrm{mask}}+\mathcal{L}_{\mathrm{dice}}
++\tfrac12\mathcal{L}_{\mathrm{soft}}+\tfrac12\mathcal{L}_{\mathrm{found}}
++2\mathcal{L}_{uv}+\mathcal{L}_{z}+0.05\,\mathcal{L}_{\mathrm{nll}},
+\end{equation}
+which consists of a class-weighted binary cross-entropy and a Dice loss on the
+masks, the cross-entropy of~\eqref{eq:cloud-softmax} against the pixel shares,
+a binary cross-entropy for \emph{found}, Huber losses on the pixel position and
+on the depth (in centimeters), and a Gaussian negative log-likelihood for the
+predicted deviations~\cite{kendall2017uncertainties}, in which the errors are
+detached from the gradient. After training, $\sigma_{uv}$ and $\sigma_z$ are
+each rescaled by a scalar so that the normalized validation errors have unit
+root mean square.
+
+\subsubsection{Back-Projection to the World Frame}
+The focal length of the 224-pixel image is $f=112/\tan(\mathrm{fov}_y/2)$~px
+with $\mathrm{fov}_y=58^\circ$. The point $(\hat u_t,\hat z_t)$ is
+back-projected and transformed to the world frame with the camera pose
+$(R_c,o_c)$ at capture time, which is known from odometry and kinematics. This
+gives a measurement $m_t\in\R^3$ with covariance
+\begin{equation}
+\Sigma_t=R_c\,\mathrm{diag}\big(\sigma_\ell^2,\sigma_\ell^2,\sigma_z^2\big)R_c^\top,
+\qquad \sigma_\ell=\hat z_t\,\sigma_{uv}/f .
+\label{eq:meas-cov}
+\end{equation}
+A measurement is passed to the filter only if the \emph{found} probability
+exceeds one half.
+
+%------------------------------------------------------------------------------
+\subsection{Physics-Based Extended Kalman Filter}
+\label{sec:ekf}
+
+A single frame does not contain the velocity of the object, and the policy is
+sensitive to velocity errors. In a preliminary study with the true state,
+scaling the object velocity given to the policy by 0.9 or 1.1 reduced the
+success rate by 13 and 32 percentage points, respectively. Learning the
+velocity from image sequences requires a large amount of data, because the
+effective sample size is the number of episodes and not the number of frames.
+We therefore estimate the velocity with the physical model~\eqref{eq:dynamics}.
+The filter state is
+\begin{equation}
+x=[\,p;\ v;\ k;\ g\,]\in\R^8,
+\end{equation}
+so that damping and gravity are estimated online instead of being assumed.
+Over an interval $\delta t$, the dynamics can be integrated in closed form,
+\begin{equation}
+\begin{aligned}
+v(t+\delta t)&=v_\infty+(v-v_\infty)e^{-k\,\delta t},\\
+p(t+\delta t)&=p+v_\infty\,\delta t+(v-v_\infty)\frac{1-e^{-k\,\delta t}}{k},
+\end{aligned}
+\label{eq:propagate}
+\end{equation}
+with the terminal velocity $v_\infty=-(g/k)e_z$. The Jacobian is computed by
+central differences. The measurement model is $m_t=p_t+\nu_t$ with
+$\nu_t\sim\mathcal{N}(0,\Sigma_t)$ and $\Sigma_t$ from~\eqref{eq:meas-cov}, and
+the update uses the Joseph form. When no measurement is available ($K_t=0$ or
+\emph{found}$\,\leq\tfrac12$), only the prediction step is
+performed~\cite{sinopoli2004kalman}.
+
+The filter operates in three modes.
+\begin{itemize}
+\item \emph{Static.} While the object is held, the measurements are averaged.
+      A throw is detected when the normalized innovation squared exceeds the
+      99.9\% quantile of $\chi^2_3$ (16.27) and the innovation points upward by
+      more than two standard deviations, since every throw has an upward
+      velocity component.
+\item \emph{Flight.} The release occurred at an unknown time within the last
+      two frames. The velocity is initialized from a Gaussian mixture over 20
+      release-time hypotheses. Each hypothesis combines the displacement from
+      the held position with a Gaussian prior on the throw velocity derived from
+      the throw distribution, and the mixture is collapsed to its first two
+      moments. Standard EKF prediction and update steps follow.
+\item \emph{Attached.} When the predicted object position is within 0.15~m of
+      the wrist and either no measurement arrives or the measurement leaves the
+      ballistic arc (innovation above the 99.99\% quantile, 21.11), the object
+      is attached to the wrist with a fixed offset in the wrist frame. From
+      then on, it follows the wrist pose obtained from proprioception.
+\end{itemize}
+Two additional rules handle a typical failure of the learned measurement in the
+hand, where the mask can latch onto the fingers and shift the depth by
+0.2--0.3~m. Both rules use the uncertainty predicted by the network. We call a
+measurement \emph{precise} if its largest standard deviation is below 2~cm. In
+flight, an off-arc measurement triggers attachment only if it is precise, and
+it is discarded otherwise. After attachment, a precise measurement that
+disagrees with the estimate re-attaches the object at the measured position,
+or detaches it if it is no longer at the hand, while an imprecise disagreement
+is ignored. When the object disappears into the hand without being observed, it
+is attached at the typical in-hand offset instead of the extrapolated flight
+position, which would overshoot by about one step of travel. This offset was
+estimated once on episodes disjoint from all evaluation seeds.
+
+The estimate is converted to the frame of the policy (arm-base position and
+base yaw), and its velocity is computed with the same finite difference that
+the simulator uses for the true state. The estimate therefore follows the same
+conventions as the input with which the policy was trained.
+
+%------------------------------------------------------------------------------
+\subsection{Uplink-Delay Compensation}
+\label{sec:delaycomp}
+
+With a one-way delay of $d$ steps, the server at step $t$ has received the
+packets captured up to step $t-d$. The filter processes each packet with the
+wrist pose recorded at its capture time and outputs the position component
+$\hat p_t$ of
+\begin{equation}
+\hat x_{t\mid t-d}=\Phi^{d}\big(\hat x_{t-d\mid t-d}\big),
+\label{eq:predict}
+\end{equation}
+where $\Phi^{d}$ denotes the $d$-fold application of~\eqref{eq:propagate}. When
+the object is attached, the output is computed from the current wrist pose,
+which is available without delay, and the stored offset. The compensation
+requires no additional bandwidth.
+
+\begin{remark}[Blind interval]
+\label{rem:blind}
+Let $t_r$ be the release step. For $t_r\leq t<t_r+d$, all frames received by the
+server show the object still held. The release is therefore not yet
+observable, and no receiver can report the object in flight, regardless of its
+accuracy. For a throw speed $\lVert v_0\rVert$ of 2--3~m/s, the position error
+grows by about $\lVert v_0\rVert\Delta\approx8$--12~cm per step, and the
+velocity error is about $\lVert v_0\rVert$. The same applies after any other
+unpredictable event, including the first contact with the hand.
+Prediction~\eqref{eq:predict} can only remove the error that accumulates after
+the event has been observed.
+\end{remark}
+
+Both components of the delay error are measured in
+Section~\ref{sec:res-delay}.

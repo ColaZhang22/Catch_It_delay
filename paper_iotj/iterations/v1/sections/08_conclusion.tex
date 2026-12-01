@@ -1,0 +1,26 @@
+%==============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+%==============================================================================
+
+We presented an uplink-only edge--cloud system that lets a remotely hosted
+policy catch thrown objects from a camera stream compressed by two orders of
+magnitude. The robot sends the smallest set of raw RGB-D patches that holds a
+fraction $\tau$ of its selector's belief about where the object is, so its
+transmission follows its own uncertainty and stops when there is nothing to
+see. Training that belief against the object's pixel distribution makes the
+threshold a coverage level, and an entropy bound shows why any such rule must
+spend more patches when the selector is uncertain and why fixed budgets fail
+exactly there. On the server, a variable-length set Transformer and a physics
+filter turn whatever arrives into position, velocity and a delay-compensated
+state. In paired closed-loop tests the system used 1/107 of the full-frame
+payload with no detectable loss in success, a one-patch budget lost 7.7
+points, a 40~ms uplink delay was fully compensated, and at 120~ms prediction
+retained 18 points more than a perfect but delayed state. The same principle
+of letting the device's uncertainty set its transmission budget while keeping
+all memory on the receiving side should apply to other IoT control loops in
+which a small, moving part of a large sensor stream drives the decision.
+Future work will validate the system on hardware with real depth noise,
+measure it under jittered and lossy links where the payload sets the
+serialization delay, and close the remaining gap at contact by fine-tuning on
+closed-loop data.

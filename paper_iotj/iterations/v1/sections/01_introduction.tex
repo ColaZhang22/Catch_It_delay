@@ -1,0 +1,105 @@
+%==============================================================================
+\section{Introduction}
+\label{sec:intro}
+%==============================================================================
+
+\IEEEPARstart{R}{obots} are becoming networked devices. In the Internet of
+Robotic Things~\cite{simoens2018iort} and in cloud and fog
+robotics~\cite{kehoe2015cloud,ichnowski2023fogros2}, a robot hands its most
+demanding computation, such as perception models, state estimators and learned
+control policies, to an edge or cloud server over a wireless link. The server
+can then host models that do not fit the robot's power and memory budget,
+update them without touching the robot, and pool data across a fleet. A
+growing line of work in this journal studies how such offloading interacts with
+network and computing resources for robot estimation and
+control~\cite{spatharakis2023resource,bharti2022corol,ma2022iiotvisual}.
+
+Offloading closed-loop visual control, however, puts the robot's camera on the
+uplink, and the camera does not fit. A single $224\times224$ RGB-D stream with
+8-bit color and 16-bit depth at a 25~Hz control rate is 50~Mb/s before
+compression, while the uplink of a deployed cellular network is shared,
+variable and much slower than its downlink~\cite{narayanan2020first5g}. Video
+codecs reduce the rate, but they spend their bits on perceptual quality across
+the whole frame; for control, almost the whole frame is irrelevant. In the task
+studied here, a thrown object covers 16 of the 50{,}176 pixels at release.
+Every frame that cannot be sent within a control period also adds delay, and
+in a fast loop delay costs as much as error.
+
+Task-oriented and semantic communication~\cite{gunduz2023beyond,xie2021deepsc,shao2022ib}
+address exactly this mismatch: transmit what the receiver's task needs rather
+than a faithful copy of the source. For vision, the most direct form is to send
+only the informative image regions. Region-of-interest offloading for video
+analytics~\cite{liu2019edgear,du2020dds,wang2023eva}, and, most closely related
+to this paper, attention-aware patch selection for collaborative Vision
+Transformer inference published in this journal~\cite{im2024attention}, show that
+a small model on the device can pick the patches a large server model needs,
+and that the number of patches can vary per image. These systems are evaluated
+on open-loop tasks: one image in, one label out, scored by accuracy. Closed-loop
+control differs in three ways that change the design.
+\begin{enumerate}
+\item \emph{The needed signal is tiny and moves.} The relevant patches change
+      every frame, and when the object is occluded or out of view the right
+      amount to send is nothing.
+\item \emph{Errors are integrated by dynamics.} The controller needs the
+      object's velocity, which no single frame contains; millimeter errors in
+      position become velocity errors after differentiation, and a 10\%
+      velocity bias is enough to miss a catch.
+\item \emph{Delay is part of the error.} An accurate measurement that arrives
+      late can be worse than a noisy one that arrives on time, so the receiver
+      must reason about time, not only about content.
+\end{enumerate}
+
+This paper builds and analyzes an edge--cloud system that meets these
+requirements on a demanding benchmark: a mobile manipulator with a dexterous
+hand that catches objects thrown at it~\cite{zhang2025catchit}, with its control
+policy running remotely. The design follows one principle: \emph{the robot
+decides how much to send from its own uncertainty, and everything that needs
+memory lives on the server, where memory costs no bandwidth.} The robot runs a
+36k-parameter selector on a $56\times56$ thumbnail. Its output is a softmax over
+the 196 image patches plus an explicit ``absent'' class, trained to predict how
+the object's pixels are shared among the patches. The robot transmits the
+smallest set of raw RGB-D patches whose softmax mass reaches a threshold $\tau$,
+which is one patch when the selector is certain, several when it is not, and
+none when the object is not visible. The server measures the object's 3-D
+position, with a calibrated uncertainty, from whatever number of patches
+arrived, using a set Transformer, and a physics-based extended Kalman filter
+(EKF) estimates velocity, compensates uplink delay by prediction, and feeds a
+frozen control policy trained on the true state. The only downlink traffic is
+the action.
+
+The contributions are as follows.
+\begin{itemize}
+\item \textbf{An uplink-only edge--cloud architecture for closed-loop visual
+      control} (Section~\ref{sec:method}). The robot performs 18.5~MMAC per
+      frame and keeps no state; filtering and delay compensation run on the
+      server. We show experimentally that a downlinked attention prior, a
+      natural addition that would require a feedback channel, brings no
+      measurable benefit (Section~\ref{sec:res-prior}).
+\item \textbf{An entropy-adaptive transmission rule with guarantees}
+      (Section~\ref{sec:selector}). Because the selector is trained against the
+      object's pixel distribution, its optimum is calibrated, and the
+      threshold rule covers an expected fraction $\tau$ of the object. We
+      prove that any set with this coverage must grow with the exponential of
+      the selector's entropy, and that a fixed budget necessarily leaves part
+      of the object unsent once the entropy is high.
+\item \textbf{A variable-length receiver with physics-based delay
+      compensation} (Sections~\ref{sec:measure}--\ref{sec:delaycomp}), and a
+      decomposition of the delay penalty into a blind interval after each
+      unpredictable event, which no receiver can remove, and a part that
+      prediction removes.
+\item \textbf{A paired closed-loop evaluation} (Section~\ref{sec:results}) on
+      300 held-out test episodes. The system sends 1.84 patches (2.35~KB) per
+      frame, 1/107 of the full RGB-D frame, without a statistically
+      detectable loss in catch success; the adaptive budget explains why a
+      fixed one-patch budget fails; and a 0--120~ms uplink-delay sweep
+      separates what prediction recovers from what it cannot.
+\end{itemize}
+
+The rest of the paper is organized as follows. Section~\ref{sec:related}
+reviews related work. Section~\ref{sec:system} states the system model and the
+problem. Section~\ref{sec:method} presents the edge selector, the server-side
+measurement network, the physics filter and the delay compensation, with the
+analysis of the adaptive budget. Section~\ref{sec:setup} describes the
+experimental protocol and Section~\ref{sec:results} the results.
+Section~\ref{sec:discussion} discusses limitations, and
+Section~\ref{sec:conclusion} concludes.

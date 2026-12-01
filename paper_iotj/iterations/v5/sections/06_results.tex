@@ -1,0 +1,542 @@
+%==============================================================================
+\section{Results}
+\label{sec:results}
+%==============================================================================
+
+\subsection{Offline Accuracy on Unseen Objects}
+\label{sec:res-offline}
+
+Table~\ref{tab:offline} reports the frame-level accuracy of both networks on the
+validation set, whose objects do not appear in training. When all object
+patches are received, the measurement network locates the object with a median
+3-D error of 3.6~mm (90th percentile 9.9~mm), a median pixel error of 0.16~px
+and a median depth error of 2.8~mm. The median 3-D error lies between 3.1 and
+3.9~mm in every distance range. Most of the remaining depth error comes from
+the offset between the visible surface and the center of non-spherical objects,
+which cannot be resolved from a single view. Since this offset is almost
+constant during a flight, it shifts the position estimate but has little effect
+on the velocity estimated by the filter. The predicted deviations are
+calibrated, with a root mean square normalized error of 1.03 for pixels and
+0.93 for depth. When only part of the object patches is received, the error
+increases to 6.6~mm (90th percentile 26.5~mm). In this case the missing pixels
+lie outside the support of the softmax and bias the centroid. The error thus
+depends mainly on whether all patches containing the object are received, and
+much less on how many patches the object straddles
+(Section~\ref{sec:res-entropy}).
+
+The selector detects absence with an accuracy of 99.8\%. For every threshold,
+the measured coverage of object pixels exceeds $\tau$ (0.935, 0.974, 0.990 and
+0.998 for $\tau=0.8$, 0.9, 0.95 and 0.99), which agrees with
+Proposition~\ref{prop:calib} for a calibrated selector. The budget $K(\tau)$ is
+strongly correlated with the perplexity $e^{H}$ (correlation 0.912). A fixed
+budget needs four patches to reach the coverage that $K(0.95)$ achieves with
+2.35 patches on average.
+
+\begin{table}[t]
+\caption{Offline accuracy on the validation set (16{,}000 frames, objects
+unseen in training). Top: measurement network given all or only part of the
+object's patches. Bottom: edge selector without prior; coverage is the mean
+fraction of object pixels in the sent patches, complete is the fraction of
+frames in which all are sent.}
+\label{tab:offline}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcc}
+\toprule
+Measurement network & Complete coverage & Partial coverage \\
+\midrule
+3-D error, median / p90 (mm) & 3.6 / 9.9 & 6.6 / 26.5 \\
+Pixel error, median (px) & 0.16 & 0.65 \\
+Depth error, median (mm) & 2.8 & 3.7 \\
+\emph{Found} recall & 99.6\% & 98.5\% \\
+RMS normalized error ($uv$ / $z$) & 1.03 / 0.93 & 1.31 / 0.97 \\
+\bottomrule
+\end{tabular}
+
+\vspace{4pt}
+\begin{tabular}{lccc}
+\toprule
+Edge selector budget & Mean $K$ & Coverage & Complete \\
+\midrule
+Fixed $K=1$ & 1 & 0.713 & 0.150 \\
+Fixed $K=2$ & 2 & 0.930 & 0.542 \\
+Fixed $K=4$ & 4 & 0.999 & 0.967 \\
+Adaptive $\tau=0.8$ & 1.79 & 0.935 & 0.385 \\
+Adaptive $\tau=0.9$ & 2.10 & 0.974 & 0.542 \\
+Adaptive $\tau=0.95$ & 2.35 & 0.990 & 0.707 \\
+Adaptive $\tau=0.99$ & 2.65 & 0.998 & 0.946 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%------------------------------------------------------------------------------
+\subsection{Closed-Loop Rate--Performance Trade-off}
+\label{sec:res-rate}
+
+\begin{table*}[t]
+\caption{Closed-loop results on 300 paired test episodes. $\bar K$: mean patches
+per frame over all frames; Bytes: image payload per frame (another 108~B of
+state is common to all rows); Cov.: fraction of object pixels received, visible
+frames; Meas.: median per-frame 3-D error during flight; Vel.: mean filter
+velocity error during flight; $\Delta$: paired difference in percentage points
+with exact McNemar $p$-value. Rows below the divider use the downlink prior
+(Section~\ref{sec:res-prior}).}
+\label{tab:main}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{lrrcccccc}
+\toprule
+Configuration & $\bar K$ & Bytes & Cov. & Meas.\ (mm) & Vel.\ (m/s) & Success [95\% CI] & $\Delta$ teacher & $\Delta$ full frame \\
+\midrule
+Teacher (true state) & -- & -- & -- & -- & -- & 0.867 [0.824, 0.901] & -- & -- \\
+Full frame & 196 & 251{,}076 & 1.000 & 3.5 & 0.072 & 0.823 [0.776, 0.862] & $-4.3$ ($p{=}0.105$) & -- \\
+Oracle patches & 2.12 & 2{,}722 & 1.000 & 3.4 & 0.068 & 0.790 [0.740, 0.832] & $-7.7$ ($p{=}0.006$) & $-3.3$ ($p{=}0.31$) \\
+\textbf{Proposed $K(0.95)$, uplink only} & \textbf{1.84} & \textbf{2{,}351} & \textbf{0.993} & \textbf{3.4} & \textbf{0.071} & \textbf{0.807} [0.758, 0.847] & $-6.0$ ($p{=}0.022$) & $\mathbf{-1.7}$ ($p{=}0.63$) \\
+\midrule
+Adaptive $K(0.8)$ & 1.43 & 1{,}834 & 0.942 & 3.8 & 0.078 & 0.793 [0.744, 0.835] & $-7.3$ ($p{=}0.008$) & $-3.0$ ($p{=}0.34$) \\
+Adaptive $K(0.9)$ & 1.70 & 2{,}178 & 0.979 & 3.5 & 0.069 & 0.787 [0.737, 0.829] & $-8.0$ ($p{=}0.003$) & $-3.7$ ($p{=}0.26$) \\
+Adaptive $K(0.95)$ & 1.87 & 2{,}397 & 0.993 & 3.4 & 0.067 & 0.797 [0.748, 0.838] & $-7.0$ ($p{=}0.015$) & $-2.7$ ($p{=}0.40$) \\
+Adaptive $K(0.99)$ & 2.09 & 2{,}682 & 0.999 & 3.4 & 0.064 & 0.783 [0.733, 0.826] & $-8.3$ ($p{=}0.003$) & $-4.0$ ($p{=}0.19$) \\
+Fixed $K=1$ & 1 & 1{,}281 & 0.740 & 5.6 & 0.122 & 0.730 [0.677, 0.777] & $-13.7$ ($p{<}0.001$) & $\mathbf{-9.3}$ ($p{=}0.003$) \\
+Fixed $K=2$ & 2 & 2{,}562 & 0.942 & 3.9 & 0.080 & 0.790 [0.740, 0.832] & $-7.7$ ($p{=}0.004$) & $-3.3$ ($p{=}0.30$) \\
+Fixed $K=4$ & 4 & 5{,}124 & 0.999 & 3.5 & 0.066 & 0.780 [0.730, 0.823] & $-8.7$ ($p{=}0.001$) & $-4.3$ ($p{=}0.16$) \\
+Fixed $K=8$ & 8 & 10{,}248 & 1.000 & 3.4 & 0.070 & 0.787 [0.737, 0.829] & $-8.0$ ($p{=}0.003$) & $-3.7$ ($p{=}0.25$) \\
+Random 16 & 16 & 20{,}496 & 0.084 & 11.0 & 1.93 & 0.093 [0.065, 0.132] & $-77.3$ & $-73.0$ \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_rate}
+\caption{Success rate against uplink image payload (log scale), Wilson 95\%
+intervals, 300 paired test episodes. The gray band marks 5 points below the
+teacher. Inset: the 1--3~KB region on a linear axis. $^\dagger$With downlink
+prior.}
+\label{fig:rate}
+\end{figure}
+
+Table~\ref{tab:main} and Fig.~\ref{fig:rate} summarize the closed-loop results.
+The proposed configuration transmits 1.84 patches per frame on average, i.e.,
+2{,}351~B of image data (0.49~Mb/s including the state), which is 1/107 of the
+full RGB-D frame. Its success rate of 0.807 differs from that of full-frame
+transmission by $-1.7$ points ($p=0.63$) and from that of oracle selection by
+$+1.7$ points ($p=0.64$). Neither difference is statistically significant with
+300 paired episodes.
+
+Among the configurations that use the selector, only the fixed one-patch budget
+is significantly worse than the full frame. Its success rate of 0.730 is 9.3
+points below that of the full frame ($p=0.003$) and 7.7 points below that of
+the proposed configuration (52 episodes gained and 29 lost, $p=0.014$). It
+transmits only 1{,}070 fewer bytes per frame than the proposed rule, but it
+covers only 74\% of the object.
+
+Repeated runs of one configuration differ in some episodes
+(Section~\ref{sec:discussion}), so we ran the full frame, the proposed rule
+and the fixed one-patch budget twice more, each in a new process. Averaged over
+the three runs, their success rates are 0.813 (runs between 0.800 and 0.823),
+0.781 (0.757--0.807) and 0.730 (all three runs identical). The fixed one-patch
+budget is 8.3 points below the full frame (95\% interval 3.1--13.8,
+$p=0.003$), which confirms the single-run result. Its distance to the proposed
+rule shrinks to 5.1 points ($-0.1$ to $10.2$, $p=0.055$), and the proposed rule
+is 3.2 points below the full frame ($-7.1$ to $0.7$, $p=0.12$). The difference
+of 7.7 points in Table~\ref{tab:main} therefore contains run-to-run variation,
+and with three runs the advantage of the proposed rule over the one-patch
+budget is not significant at the 5\% level.
+
+All configurations between 1.43 and 8 patches per frame reach success rates
+between 0.78 and 0.81, and the differences among them are not significant. Once
+the coverage saturates, the measurement error remains at 3.4~mm, and additional
+patches do not improve the success rate. The adaptive rule with $\tau=0.8$
+reaches the same coverage as the fixed two-patch budget (0.942) with 28\% fewer
+bytes.
+
+Sixteen random patches, 8.7 times the proposed payload, cover 8\% of the
+object and succeed in 9\% of the episodes.
+
+The full frame is 4.3 points below the teacher ($p=0.105$), and the
+reduced-payload configurations are 6 to 9 points below it. Since the oracle
+does not perform better than the proposed rule, this gap is not caused by patch
+selection. Section~\ref{sec:res-gap} shows that it arises at the moment of
+contact.
+
+%------------------------------------------------------------------------------
+\subsection{Effect of the Selector Entropy}
+\label{sec:res-entropy}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_entropy}
+\caption{Closed-loop behavior against the entropy of the edge selector, visible
+frames of the 300 test episodes. (a) Distribution of $H$. (b) Patches sent; the
+dotted line is the perplexity $e^{H}$. (c) Fraction of object pixels received.
+(d) Median per-frame 3-D measurement error. The adaptive budget follows
+$e^{H}$, and its coverage and error remain nearly constant. The coverage of the
+fixed budgets decreases as $H$ grows, as predicted by
+Corollary~\ref{cor:budget}.}
+\label{fig:entropy}
+\end{figure*}
+
+\begin{table}[t]
+\caption{Closed loop, visible frames, binned by edge entropy $H$ (nats).
+Entries are mean $K$ / coverage / median 3-D error (mm) for the proposed rule,
+and coverage / error for fixed budgets.}
+\label{tab:entropy}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrccc}
+\toprule
+$H$ & Share & Proposed $K(0.95)$ & Fixed $K{=}1$ & Fixed $K{=}2$ \\
+\midrule
+0--0.25    & 25.2\% & 1.07 / 0.994 / 3.9 & 0.991 / 3.9 & 1.000 / 3.8 \\
+0.25--0.5  & 14.1\% & 2.02 / 0.996 / 4.3 & 0.875 / 5.6 & 0.996 / 4.3 \\
+0.5--0.75  & 30.7\% & 2.09 / 0.997 / 4.2 & 0.675 / 7.5 & 0.990 / 4.3 \\
+0.75--1.0  & 12.0\% & 2.84 / 0.982 / 3.9 & 0.616 / 8.2 & 0.913 / 4.7 \\
+1.0--1.5   & 18.0\% & 3.76 / 0.991 / 3.9 & 0.468 / 9.6 & 0.758 / 5.8 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+Fig.~\ref{fig:entropy} and Table~\ref{tab:entropy} break the results down by
+the entropy of the selector. Most visible frames have an entropy between 0 and
+1.5 nats, which corresponds to one to four effective candidate patches. The
+proposed rule transmits about one patch in the lowest bin and 3.8 patches in
+the highest, and over the closed-loop episodes its budget is correlated with
+$e^{H}$ with a coefficient of 0.938. Its coverage remains between 0.982 and
+0.997 in all bins, and the measurement error accordingly stays between 3.9 and
+4.3~mm. A fixed budget of one patch is adequate only in the lowest bin. As $H$
+increases, its coverage falls to 0.468 and its error rises to 9.6~mm. A fixed
+budget of two patches degrades more slowly but still loses a quarter of the
+object in the highest bin. These errors enter the filter as biased measurements
+and increase the velocity error during flight (0.122 vs.\ 0.071~m/s,
+Table~\ref{tab:main}), to which the policy is most sensitive.
+
+Over all frames, the robot transmits no patch in 15.5\% of the frames, one
+patch in 21.1\%, two in 39.1\%, three in 13.3\%, four in 10.8\% and more than
+four in 0.3\%. The cap of 16 was never reached. Of the frames with fewer than
+two object pixels, 99.1\% are skipped by the absent class. Among the frames in
+which the object center is in view and the object covers at least two pixels,
+only 0.02\% are wrongly skipped.
+
+On the server, the entropy $H(w^{\mathrm{c}})$ of the measurement network
+indicates how many patches the object straddles (Section~\ref{sec:measure}).
+Frames
+in which the object lies within one patch ($H(w^{\mathrm{c}})<0.1$, 24.8\% of
+the measured frames, 1.06 patches received on average) and frames in which it
+straddles several patches ($H(w^{\mathrm{c}})>0.8$, 23.9\%, 3.59 patches) have
+nearly the same median error (3.84 and 3.78~mm). Straddling therefore does not
+degrade the measurement when all object patches are received.
+
+%------------------------------------------------------------------------------
+\subsection{Behavior Within an Episode}
+\label{sec:res-time}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_timeline}
+\caption{Mean over the 300 test episodes against time since release (0, dotted).
+Shaded: contact with the hand. From top: edge entropy, patches sent, per-frame
+measurement error, filter velocity error.}
+\label{fig:timeline}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_episode}
+\caption{One test episode (seed 100002) with the proposed rule. Top: frames with
+the selector softmax shown as glow (log scale); green boxes are sent patches
+holding the object, blue boxes sent patches without it, dashed orange boxes
+object patches not sent. Bottom: edge entropy and $\ln K$ for every frame; ticks
+mark frames with nothing sent. While the hand occludes the object (steps
+19--26), the entropy approaches its maximum $\ln196=5.28$ and the absent class
+suppresses transmission.}
+\label{fig:episode}
+\end{figure*}
+
+Fig.~\ref{fig:timeline} shows the same quantities averaged over time. While the
+object is held, $H\approx0.4$ and $K\approx1.8$. During flight, the object
+approaches the camera and its image grows and straddles more cells, so the
+entropy rises to about 0.86 and the budget to about 2.9. At contact, the
+entropy jumps to about 3.1. In many of these frames, however, the absent
+probability exceeds one half, and the mean budget drops to about 0.5. The fixed
+one-patch budget has about twice the measurement error of the proposed rule
+throughout the flight (about 7 vs.\ 4~mm), and its velocity error immediately
+after release is 0.24 instead of 0.07~m/s. Fig.~\ref{fig:episode} shows a
+single episode frame by frame.
+
+%------------------------------------------------------------------------------
+\subsection{Effect of a Downlink Prior}
+\label{sec:res-prior}
+
+A possible extension is to send the prediction of the filter back to the robot
+as a prior for the selector. In simulation, this feedback has no cost, but in a
+real system it requires a downlink with its own delay, which violates
+constraint (C1). With the prior, $K(0.95)$ achieves a success rate of 0.797,
+compared with 0.807 without it (30 episodes gained and 33 lost, $p=0.80$), with
+nearly the same budget (1.87 vs.\ 1.84) and the same coverage (0.993). The
+prior has a visible effect only during occlusion. There, it keeps the selector
+mass near the predicted position (post-contact entropy of about 2.8 instead of
+3.1) without changing which patches are sent. In this task, the thumbnail
+provides enough information, largely because the inverse depth makes the object
+stand out from the background. If a more difficult scene requires a prior, two
+options reduce the dependence on the downlink. The selector can use its own
+softmax from the previous frame, which requires no downlink. Alternatively, the
+server can send a time-stamped 3-D estimate that the robot propagates and
+projects with its current pose, which tolerates downlink delay.
+
+%------------------------------------------------------------------------------
+\subsection{Analysis of the Gap to the Teacher}
+\label{sec:res-gap}
+
+To find the source of the gap between the full-frame system and the teacher, we
+inspected the failures on the development episodes. During flight, the velocity
+error of the filter is 0.067~m/s one step after release and
+0.018--0.030~m/s over steps 3--13. These values are lower than those obtained in
+a preliminary simulation in which the true position was perturbed by Gaussian
+noise with a standard deviation of 5~mm (0.167 and 0.041--0.068~m/s). The loss
+is concentrated around contact, 16--20 steps after release (shaded in
+Fig.~\ref{fig:timeline}), for two reasons. First, the hand
+occludes the object completely, so no measurement is available when the policy
+closes the hand. Second, when the object is in the hand, the depth
+measurement can be corrupted by the fingers, as described in
+Section~\ref{sec:ekf}. This second failure can be detected, because the predicted $\sigma_z$ rises to 0.1--0.25~m from a typical
+value of 3~mm, and the uncertainty-based rules of Section~\ref{sec:ekf} use
+this signal. On the development episodes with oracle selection, these rules
+increased the success rate from 0.750 to 0.767, and the in-hand offset reduced
+the flight velocity error from 0.082 to 0.072~m/s at a success rate of 0.763.
+With 300 episodes, these changes are within the noise. Since this loss affects
+every configuration, including the oracle and the full frame, it limits the
+success rate that any patch-selection rule can reach with the current
+measurement model.
+
+%------------------------------------------------------------------------------
+\subsection{Computation Cost}
+\label{sec:res-compute}
+
+The robot executes 18.5~MMAC per frame, plus the pooling that forms the
+thumbnail. On the server, the measurement network requires about 4.0~MMAC per
+received patch. The proposed rule therefore requires about 7.4~MMAC per frame
+on average, compared with 0.78~GMAC for the full frame (neglecting the attention
+term, which is small for these set sizes). The filter adds a few $8\times8$
+matrix operations. Reducing the uplink payload thus also reduces the server load
+by about two orders of magnitude, which is relevant when one server handles
+many robots.
+
+%------------------------------------------------------------------------------
+\subsection{Effect of a Fixed Uplink Delay}
+\label{sec:res-delay}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_delay}
+\caption{Fixed uplink delay. (a) Success against one-way delay for the proposed
+pipeline with prediction~\eqref{eq:predict}, the same pipeline reporting its
+stale estimate, and the true state delayed by the same amount; Wilson 95\%
+intervals, 300 paired episodes. (b) Mean position error of the estimate given
+to the policy against time since release. Shaded: contact.}
+\label{fig:delay}
+\end{figure*}
+
+\begin{table}[t]
+\caption{Success under uplink delay (300 paired test episodes). Bottom: paired
+differences of the proposed pipeline with prediction against three references,
+in points (episodes gained:lost, exact McNemar $p$).}
+\label{tab:delay}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lccc}
+\toprule
+Delay & With prediction & Stale estimate & True state, stale \\
+\midrule
+0~ms   & 0.783 [0.733, 0.826] & (same) & 0.867 [0.824, 0.901] \\
+40~ms  & 0.780 [0.730, 0.823] & 0.687 [0.632, 0.737] & 0.740 [0.688, 0.786] \\
+80~ms  & 0.603 [0.547, 0.657] & 0.547 [0.490, 0.602] & 0.633 [0.577, 0.686] \\
+120~ms & 0.587 [0.530, 0.641] & 0.357 [0.305, 0.412] & 0.403 [0.349, 0.460] \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+
+\vspace{4pt}
+\setlength{\tabcolsep}{2.5pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lccc}
+\toprule
+Prediction vs. & 40~ms & 80~ms & 120~ms \\
+\midrule
+No delay   & $-0.3$ (36:37, 1.0) & $-18.0$ (19:73, $<$0.001) & $-19.7$ (26:85, $<$0.001) \\
+Stale est. & $+9.3$ (59:31, 0.004) & $+5.7$ (65:48, 0.13) & $+23.0$ (92:23, $<$0.001) \\
+True, stale & $+4.0$ (48:36, 0.23) & $-3.0$ (51:60, 0.45) & $+18.3$ (90:35, $<$0.001) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\begin{table}[t]
+\caption{Mean position error (cm) of the estimate given to the policy, by
+phase (control steps after release), proposed pipeline.}
+\label{tab:phase}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lccccc}
+\toprule
+Phase & 0~ms & 40~ms & 80~ms & 120~ms & 120~ms, stale \\
+\midrule
+Held            & 0.34 & 0.35 & 0.40 & 0.40 & 0.36 \\
+Step 0          & 0.39 & 6.9  & 7.1  & 7.3  & 6.9 \\
+Step 1          & 0.37 & 1.3  & 18.8 & 18.9 & 18.7 \\
+Step 2          & 0.37 & 0.59 & 2.7  & 29.3 & 29.1 \\
+Step 3          & 0.39 & 0.47 & 0.91 & 3.9  & 31.3 \\
+Steps 4--12     & 0.45 & 0.53 & 0.63 & 0.85 & 23.3 \\
+Steps 13--16    & 0.43 & 0.57 & 0.70 & 0.92 & 34.7 \\
+Steps 17--22    & 7.5  & 8.1  & 11.9 & 16.5 & 23.5 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+Before coupling the delay to the payload, we delay every packet by the same
+$d\in\{0,1,2,3\}$ control steps, independently of its size, which isolates
+the effect of delay. We compare three receivers, namely the proposed pipeline
+with prediction~\eqref{eq:predict}, the same pipeline reporting its stale
+estimate, and a \emph{perfect but stale} receiver that provides the policy with
+the true state from $d$ steps earlier. Each configuration was run in a separate
+process. The zero-delay pipeline achieved 0.783 here and 0.807 in
+Table~\ref{tab:main}, a difference within the run-to-run variation discussed
+in Section~\ref{sec:discussion}. The results are given in Table~\ref{tab:delay}
+and Fig.~\ref{fig:delay}(a).
+
+With a delay of 40~ms, the success rate with prediction is unchanged ($-0.3$
+points, $p=1.0$). Without prediction, it drops by 9.7 points ($p=0.003$) and
+falls below that of the stale true state.
+
+From 80~ms on, the success rate decreases, and the same decrease is observed
+with the true state. At 80~ms, the predicted pipeline and the stale true state
+are statistically indistinguishable ($p=0.45$). Since the stale true state
+contains no perception error, the loss at this delay is caused by the late
+arrival of information.
+
+Prediction has the largest effect at 120~ms. The stale true state falls to
+0.403, whereas the predicted pipeline retains 0.587, which is 18.3 points more
+($p<0.001$) and 23 points more than its own stale estimate.
+
+Table~\ref{tab:phase} and Fig.~\ref{fig:delay}(b) show when the error arises,
+in agreement with Remark~\ref{rem:blind}. During the first $d$ steps after
+release, the server has not yet observed the throw and reports the held
+position, with position errors of 7--29~cm and velocity errors of
+1.7--3.0~m/s. Prediction cannot reduce this error, and the stale true state has
+the same blind interval. Once the throw has been observed, prediction removes
+almost all of the delay error. In mid-flight, the error stays below 1~cm even at
+120~ms, compared with 23--35~cm for the stale estimate. Around contact, the
+error increases with the delay, from 7.5~cm at 0~ms to 16.5~cm at 120~ms. The
+attachment decision uses the wrist pose at capture time and is therefore made
+$d$ steps late, and during these steps the prediction keeps moving the object
+along its ballistic arc through the hand. Because the mid-flight error at 80~ms
+is still only 0.6~cm, the drop in success between 40 and 80~ms is caused by the
+blind interval and the late attachment. Our data do not allow us to separate
+the contributions of the two.
+
+%------------------------------------------------------------------------------
+\subsection{Performance Under Limited Uplink Capacity}
+\label{sec:res-capacity}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_capacity}
+\caption{Capacity-limited uplink, where the delay of each frame follows from
+its payload~\eqref{eq:link-delay}. (a) Success rate against link capacity, 300
+paired test episodes, Wilson 95\% intervals. Where several runs exist (pooled
+replicates and capacities with the same schedule), the marker is their mean.
+(b) Mean age of the newest frame at the server during flight, $t-c_t$. The
+dotted line marks the 50.2~Mb/s that full frames need at 25~Hz.}
+\label{fig:capacity}
+\end{figure*}
+
+\begin{table}[t]
+\caption{Success rate on the capacity-limited link (300 paired test episodes).
+Within a column, a value that repeats comes from the same runs, because the
+schedule no longer changes (every frame one step late, none skipped). Values
+are means over runs where several exist (number of runs in parentheses).}
+\label{tab:capacity}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lccccc}
+\toprule
+$C$ & Full & Fixed & Fixed & Proposed & Proposed \\
+(Mb/s) & frame & $K{=}4$ & $K{=}1$ & $K_{\max}{=}16$ & $K_{\max}(C)$ \\
+\midrule
+100  & 0.788 (2) & 0.783 & 0.730 & 0.752 (5) & 0.752 (5) \\
+50   & 0.592 (2) & 0.783 & 0.730 & 0.752 (5) & 0.752 (5) \\
+20   & 0.453 & 0.783 & 0.730 & 0.752 (5) & 0.752 (5) \\
+10   & 0.123 & 0.783 & 0.730 & 0.752 (5) & 0.752 (5) \\
+5    & 0.000 & 0.783 & 0.730 & 0.752 (5) & 0.752 (5) \\
+2    & 0.010 & 0.783 & 0.730 & 0.752 (5) & 0.752 (5) \\
+1    & -- & 0.607 & 0.730 & 0.740 & 0.783 (2) \\
+0.5  & -- & 0.460 & 0.730 & 0.643 & 0.722 (2) \\
+0.25 & -- & 0.207 & 0.550 & 0.490 & 0.620 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+In this experiment, the delay of every frame follows from its payload through
+the link model~\eqref{eq:link-delay}, and the capacity $C$ ranges from 0.25 to
+100~Mb/s. Table~\ref{tab:capacity} and Fig.~\ref{fig:capacity}(a) give the
+success rates. Fig.~\ref{fig:capacity}(b) gives the mean age $t-c_t$ of the
+newest frame at the server during flight, which grows with both the delay and
+the number of skipped frames.
+
+At 100~Mb/s, a full frame takes 20~ms, every frame arrives one step late, and
+the success rate is 0.788 (mean of two runs). At 50~Mb/s, a frame takes
+40.2~ms, slightly longer than one control period, so every second frame is
+skipped and the newest frame is on average 100~ms old during flight. The
+success rate falls to 0.592. At 20 and 10~Mb/s, the age grows to 160 and
+340~ms, and the success rate drops to 0.453 and 0.123. At 5 and 2~Mb/s, the
+newest frame during flight is 650 and 1000~ms old, so the server sees the throw
+only after it has ended, and almost no episode succeeds (0.000 and 0.010).
+
+The proposed rule sent at most six patches (7.8~KB) per frame in these runs,
+which takes less than one control period down to 2~Mb/s. Down to this
+capacity, every frame arrives one step late and none is skipped, which is the
+same computation as the fixed one-step delay of Section~\ref{sec:res-delay}.
+Its five runs reached between 0.697 and 0.780, with a mean of 0.752. At
+100~Mb/s, this is 3.6 points below the full frame (95\% interval $-7.9$ to
+$+0.7$, $p=0.11$). At 50~Mb/s, it is 16.0 points above the full frame
+($p<0.001$), and the difference grows to 63 points at 10~Mb/s.
+
+Below 2~Mb/s, frames with many patches no longer fit into one period. With
+$K_{\max}=16$, such frames arrive late and cause the following frames to be
+skipped. The newest frame is then on average 51, 97 and 172~ms old at 1, 0.5
+and 0.25~Mb/s, and the success rate falls to 0.740, 0.643 and 0.490. With
+$K_{\max}(C)$ from~\eqref{eq:kmax-fit}, which is 3 at 1~Mb/s and 1 below that,
+every frame fits into one period down to 0.5~Mb/s, and the coverage drops
+instead, to 0.979 at 1~Mb/s and 0.739 at 0.5~Mb/s. The success rate is then
+0.783 and 0.722, which at 0.5~Mb/s is 7.8 points above the rule with
+$K_{\max}=16$ ($p=0.03$). At 0.25~Mb/s, even a single patch takes 44~ms, about
+every second frame is skipped, and the success rate is 0.620.
+
+With four patches per frame (5.2~KB), the frames arrive in time only above
+1.05~Mb/s, and the success rate falls to 0.607, 0.460 and 0.207 at 1, 0.5 and
+0.25~Mb/s. One patch per frame fits into one period down to 0.28~Mb/s, but it
+covers only 74\% of the object, and its success rate is 0.730 at every tested
+capacity from 0.5~Mb/s up. The proposed rule with $K_{\max}(C)$ sends as many
+patches as the threshold asks for when the link allows it, and fewer when it
+does not. It is not significantly worse than either fixed budget at any
+capacity, and at 0.25~Mb/s it is better than both (by 7.0 points against
+$K=1$, $p=0.01$).
+
+Full-frame transmission thus lost 20 points at 50~Mb/s, while the proposed
+system with $K_{\max}(C)$ stayed within the spread of its own runs down to
+0.5~Mb/s, on a link one hundred times slower.

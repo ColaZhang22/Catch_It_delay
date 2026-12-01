@@ -1,0 +1,194 @@
+%==============================================================================
+% Standalone section: pipeline + heatmap computation.
+% Include with \input{section_pipeline} or paste in place.
+\providecommand{\sobj}{s^{\mathrm{o}}}   % also defined in the main preamble
+%==============================================================================
+\section{Pipeline and Heatmap Computation}
+\label{sec:pipeline}
+
+\subsection{Overview}
+
+Control is split across a rate-limited uplink. The edge holds the camera and may
+transmit only a subset of the image; the cloud holds the policy. The edge never
+runs the policy and the cloud never sees the full frame, so every stage below is
+pinned to one side of the link, and the only quantity crossing it is a set of
+raw patches with their indices.
+
+Let $I_t \in \mathbb{R}^{R \times R \times 3}$ be the head-camera image at step
+$t$ ($R = 224$), $s_t \in \mathbb{R}^{30}$ the robot state, and
+$\sobj_t = s_t[12{:}18]$ its six object dimensions (3D position and linear
+velocity). The privileged teacher $\pi_T$ is a frozen policy trained on the true
+$s_t$. The visual model replaces $\sobj_t$ with an estimate and changes nothing
+else:
+\begin{equation}
+\hat{a}_t \;=\; \pi_T\big(\mathrm{splice}(s_t,\ \hat{\sobj}_t)\big),
+\label{eq:splice}
+\end{equation}
+where $\mathrm{splice}$ overwrites dimensions $12$--$17$ of the
+\emph{normalized} state and leaves the remaining $24$ proprioceptive dimensions
+untouched. Normalized space is used because that is the scale $\pi_T$ was
+trained on; splicing a physical value into a normalized vector would conflate a
+physical zero with the data mean.
+
+\begin{table}[t]
+\caption{Stages, with the side of the link each runs on. $N = (R/P)^2 = 196$
+patches at $P = 16$; $K = |\mathcal{K}_t|$ is the transmitted budget;
+$d = 128$.}
+\label{tab:pipeline}
+\centering
+\small
+\begin{tabular}{llll}
+\toprule
+Stage & Side & Input & Output \\
+\midrule
+Patchify            & edge  & $I_t$                        & $N \times 768$ \\
+Selection           & edge  & $N \times 768$               & $\mathcal{K}_t$, $|\mathcal{K}_t| = K$ \\
+\textbf{Uplink}     & ---   & $K$ patches $+$ indices      & $K \times 768$, $K$ ints \\
+Embed $+$ position  & cloud & $K \times 768$, $\mathcal{K}_t$ & $K \times d$ \\
+Transformer         & cloud & $(1{+}K) \times d$           & $c_t \in \mathbb{R}^{d}$, $H_t \in \mathbb{R}^{K \times d}$ \\
+Heatmap head        & cloud & $H_t$, $\mathcal{K}_t$       & $\hat{u}_t \in \mathbb{R}^2$, $\hat{\rho}_t$, $\ell_t \in \mathbb{R}^{K}$ \\
+Visibility head     & cloud & $c_t$                        & $\hat{v}_t \in (0,1)$ \\
+GRU                 & cloud & $\phi_t \in \mathbb{R}^{132}$ & $g_t \in \mathbb{R}^{192}$ \\
+State readout       & cloud & $g_t$                        & $\hat{\sobj}_t \in \mathbb{R}^{6}$ \\
+Frozen teacher      & cloud & $\mathrm{splice}(s_t, \hat{\sobj}_t)$ & $\hat{a}_t \in \mathbb{R}^{18}$ \\
+\textbf{Downlink}   & ---   & $\hat{a}_t$                  & $18$ floats \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:pipeline} lists the stages. Two properties of this arrangement
+matter. First, the uplink carries \emph{raw} patches, not features: the edge
+performs no learned computation other than selection, so it needs no copy of the
+encoder. Second, everything temporal lives on the cloud side, so memory costs no
+bandwidth---see the temporal filtering subsection below.
+
+\subsection{Tokenization}
+
+$I_t$ is cut into $N = 196$ non-overlapping $P \times P$ patches, $P = 16$. The
+operation is a pure reshape, with no pooling and no resampling: a patch is the
+$768$ raw subpixels it contains,
+\begin{equation}
+x_i = \mathrm{vec}\big(I_t[\,i\,]\big) / 255 \;\in\; [0,1]^{768},
+\qquad i \in \{0,\dots,N-1\},
+\end{equation}
+indexed in row-major order on a $14 \times 14$ grid. A selector chooses the
+transmitted set $\mathcal{K}_t \subseteq \{0,\dots,N-1\}$; during training
+$\mathcal{K}_t$ is drawn uniformly at random with
+$K \sim \mathcal{U}\{4,\dots,N\}$, independently per sample, so the model is
+trained across the whole sparsity range rather than at one budget.
+
+Only the selected patches and their integer indices cross the link. At $P = 16$
+one patch is $768$\,B uncompressed, so the budget $K$ is the bitrate in units of
+$768$\,B/frame.
+
+\subsection{Encoder}
+
+Each received patch is linearly embedded and given the positional code of the
+grid cell it came from. A learned \textsc{cls} token is prepended, and the
+sequence passes through a four-layer pre-norm Transformer encoder
+($d = 128$, $4$ heads, MLP ratio $2$, GELU):
+\begin{align}
+z_i &= W_e x_i + e_{\mathrm{pos}}[i], \qquad i \in \mathcal{K}_t, \\
+\big[\,c_t;\ \{h_i\}_{i \in \mathcal{K}_t}\,\big]
+ &= \mathrm{LN}\Big(\mathrm{Enc}\big([\,\textsc{cls};\ \{z_i\}\,]\big)\Big).
+\end{align}
+
+The positional code is indexed by the patch's \emph{original} grid position, not
+by its position in the transmitted sequence. This is what makes an arbitrary
+subset well-defined: the model is told which cells it received, so a missing
+patch is simply absent rather than imputed.
+
+A Transformer is required here rather than preferred. A convolutional encoder
+needs a dense grid, so absent patches would have to be zero-filled, which both
+fabricates edges at every hole and makes ``not transmitted'' numerically
+identical to ``genuinely dark''. The attention encoder consumes exactly the
+tokens it was given, and its cost is linear in $K$ in the embedding and
+quadratic in the attention, so reducing bandwidth also reduces cloud compute.
+
+\subsection{Heatmap computation}
+
+The object spans only $2$--$6$\,px. Regressing its coordinates from the pooled
+\textsc{cls} feature therefore asks global pooling to preserve exactly the
+spatial detail it discards, and an earlier version built that way sat at
+$\approx 10$\,px of localization error. Instead the head scores each received
+token and takes a soft-argmax over patch geometry, which keeps the spatial
+information where it already is---in \emph{which} token responded.
+
+A single linear map scores every received token, and the scores are normalized
+over the received set:
+\begin{equation}
+\ell_i = W_s h_i \in \mathbb{R},
+\qquad
+w_i = \frac{\exp(\ell_i)}{\sum_{j \in \mathcal{K}_t} \exp(\ell_j)},
+\qquad i \in \mathcal{K}_t .
+\label{eq:softmax}
+\end{equation}
+The vector $\{w_i\}_{i \in \mathcal{K}_t}$ is the heatmap: one scalar per
+received patch, summing to one. It is defined on the transmitted set only, so
+both its length and its support change with the budget.
+
+Each patch index is converted to its pixel-space centre on the $14 \times 14$
+grid, and a per-token offset provides sub-patch precision. With
+$\mathrm{col}(i) = i \bmod 14$ and $\mathrm{row}(i) = \lfloor i/14 \rfloor$,
+\begin{align}
+\mathrm{ctr}(i) &= \Big(\big(\mathrm{col}(i) + \tfrac12\big)P,\
+                        \big(\mathrm{row}(i) + \tfrac12\big)P\Big), \\
+\delta_i &= \tfrac{P}{2}\,\tanh\!\big(W_o h_i\big) \ \in (-8, 8)^2 \ \mathrm{px}.
+\end{align}
+The $\tanh$ bounds the offset to half a patch, so a token can refine the
+position \emph{within} its own cell but cannot claim a location belonging to
+another cell. The estimate is the weighted mean:
+\begin{equation}
+\hat{u}_t = \sum_{i \in \mathcal{K}_t} w_i\,\big(\mathrm{ctr}(i) + \delta_i\big)
+ \ \in \mathbb{R}^2 .
+\label{eq:softargmax}
+\end{equation}
+Depth is read out through the same weights, with a softplus to keep it positive:
+\begin{equation}
+\hat{\rho}_t = \sum_{i \in \mathcal{K}_t} w_i\,
+  \mathrm{softplus}\!\big(W_d h_i\big).
+\end{equation}
+
+Equation~\eqref{eq:softargmax} is the reason the heatmap is not an
+interpretability add-on. The predicted position \emph{is} the first moment of
+$\{w_i\}$, so the distribution is the quantity localization is computed from;
+plotting it shows the mechanism rather than a post-hoc attribution of it. It is
+also differentiable in both the scores and the offsets, so $\{w_i\}$ is learned
+end-to-end from the position objective without any per-patch supervision being
+strictly required.
+
+Two properties of \eqref{eq:softmax} should be stated explicitly because they
+govern how the heatmap may be used. It is \textbf{relative}: the mass sums to
+one whether or not any received patch contains the object, since there is no
+\textsc{absent} class to absorb it. And it is \textbf{conditional on the
+transmitted set}: a patch that was not sent cannot receive mass, so the map
+reports the best location \emph{among the patches that arrived}. The absolute
+question---whether the object is present at all---is answered by a separate
+head reading the pooled feature,
+\begin{equation}
+\hat{v}_t = \sigma\!\big(W_v c_t\big).
+\end{equation}
+
+\subsection{Temporal filtering and action}
+
+A single frame determines position but not velocity, and $\hat{\sobj}_t$
+contains three velocity dimensions. The per-frame outputs are therefore
+concatenated into a compact frame descriptor and filtered by a GRU:
+\begin{align}
+\phi_t &= \big[\,c_t;\ \hat{u}_t/R - 0.5;\ \hat{\rho}_t;\ \hat{v}_t\,\big]
+          \in \mathbb{R}^{132}, \\
+g_t &= \mathrm{GRU}(\phi_t,\ g_{t-1}) \in \mathbb{R}^{192},
+\qquad
+\hat{\sobj}_t = \mathrm{MLP}(g_t) \in \mathbb{R}^{6},
+\end{align}
+with $\hat{u}_t$ rescaled to image fractions so that all four quantities enter
+at comparable magnitude. The recurrence sits \emph{behind} the link, in the
+cloud, and therefore costs no bandwidth: the history of received frames is
+already on that side. Stacking frames at the sender to obtain the same
+information would multiply the uplink by the stack depth.
+
+The result is spliced into the normalized state by \eqref{eq:splice} and passed
+to the frozen teacher. $\pi_T$ is never updated; gradients flow through it into
+the visual model, so the action error it produces trains the estimator, but its
+weights are fixed throughout. At inference the cloud returns only
+$\hat{a}_t$---$18$ floats---so the downlink is negligible against the uplink.

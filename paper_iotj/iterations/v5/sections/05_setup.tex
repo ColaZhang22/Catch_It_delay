@@ -1,0 +1,101 @@
+%==============================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+%==============================================================================
+
+\subsection{Simulator and Task}
+
+We use the dexterous catching environment of~\cite{zhang2025catchit}, which is
+built on MuJoCo~\cite{todorov2012mujoco}, and its released privileged policy
+serves as $\pi_T$. Each episode lasts 2.5~s (63 control steps). The throw
+velocity, release position, damping and gravity are randomized for each
+episode, and the object shape and size are sampled when an environment is
+constructed. A head-mounted RGB-D camera with a $58^\circ$ vertical field of
+view, fixed to the mobile base, renders $224\times224$ frames. The simulated
+depth is exact up to a quantization of 1~mm. At the release distance of about
+2.5~m, the object occupies about 16 pixels, i.e., a $4\times4$ box.
+
+\subsection{Training Data}
+
+The training data are produced by a generator that places the object at a
+random time along trajectories sampled from the throw distribution and sets the
+robot to configurations recorded in policy rollouts, so that the data include
+frames in which the hand approaches and occludes the object. For each rendered
+RGB-D frame, the number of object pixels in each patch is computed from the
+segmentation. The training set contains 160{,}000 frames from ten construction
+seeds (40 object instances). The validation set contains 16{,}000 frames from a
+held-out construction seed, whose four objects are also used in the closed-loop
+evaluation and do not appear in training. The object is visible in 73.8\% of
+the frames.
+
+\subsection{Evaluation Protocol}
+
+Each closed-loop configuration is evaluated on the same 300 test episodes (four
+parallel environments with the construction seed of the validation set). The
+throw, controller gains and gravity of each episode are drawn from a
+per-episode seed, so the outcomes can be paired across configurations. Repeated
+runs of one configuration still differ in some episodes, for the reasons given
+in Section~\ref{sec:discussion}. The test seeds start at 100{,}000 and
+were not used for any design decision. All debugging and the design of the
+filter used a disjoint development range, and the in-hand offset was estimated
+on a third disjoint range. An episode is counted as a \emph{success} if the
+hand touched the object and the episode ended without the object falling or the
+base colliding. We report Wilson 95\% intervals~\cite{wilson1927} and compare
+configurations with the exact McNemar test on paired per-episode
+outcomes~\cite{mcnemar1947}. Where a configuration was run several times, we
+average the outcome of each episode over its runs and compare two
+configurations with a paired sign-flip permutation test and a bootstrap
+interval over the 300 episodes. With 300 episodes, the standard error of a
+success rate near 0.8 is about 2.3 points, so differences smaller than about
+6--7 points cannot be resolved.
+
+\subsection{Compared Configurations}
+
+All visual configurations use the same measurement network, filter and policy.
+They differ only in which patches reach the server.
+\begin{itemize}
+\item \emph{Teacher}: the policy with the true object state and no
+      communication.
+\item \emph{Full frame}: all 196 patches.
+\item \emph{Oracle}: exactly the patches that contain object pixels, which is
+      an upper reference for the selector ($\bar K=2.12$).
+\item \emph{Fixed $K$}: the top-$K$ patches of the selector,
+      $K\in\{1,2,4,8\}$.
+\item \emph{Adaptive $K(\tau)$}: rule~\eqref{eq:budget} with
+      $\tau\in\{0.8,0.9,0.95,0.99\}$.
+\item \emph{Random 16}: 16 patches drawn uniformly at random, which is a lower
+      reference for the selector.
+\end{itemize}
+The \emph{proposed} system is adaptive $K(0.95)$ without any downlink. The
+fixed rows and the other adaptive rows were run with a \emph{downlink prior}.
+In this variant, the server projects the one-step prediction of the filter into
+the image and sends it to the robot as a Gaussian map on the fifth input
+channel of the selector, which was trained with this channel present in 55\% of
+the samples. As shown in Section~\ref{sec:res-prior}, this feedback does not
+change the success rate, so the comparison between budgets is not affected.
+
+For the capacity study (Section~\ref{sec:res-capacity}), the full frame, the
+fixed budgets $K=1$ and $K=4$ and the proposed rule are run on the link
+model~\eqref{eq:link-delay} at capacities between 0.25 and 100~Mb/s, all
+without the downlink prior. The proposed rule is run with $K_{\max}=16$ and
+with the capacity-dependent cap $K_{\max}(C)$ of~\eqref{eq:kmax-fit}. Once
+every frame of a configuration
+takes less than one control period, its schedule no longer changes with $C$
+(every frame arrives one step late and none is skipped), and the configuration
+performs the same computation at every larger capacity. We therefore run each
+configuration only at the capacities where its schedule changes and pool all
+runs of the same computation. The full frame at 100 and 50~Mb/s and the
+proposed rule with $K_{\max}(C)$ at 1 and 0.5~Mb/s were run twice.
+
+\subsection{Implementation Details}
+
+Both networks are implemented in PyTorch and trained on a single laptop GPU
+with 8~GB of memory. The measurement network is trained with AdamW (learning
+rate $5\times10^{-4}$, weight decay $10^{-4}$, one-cycle schedule, batch size
+256) for up to 40 epochs with early stopping on the validation loss. The
+selector is trained with a learning rate of $2\times10^{-3}$ and a batch size of
+512 for 30 epochs, and the epoch with the lowest validation cross-entropy is
+kept. The filter runs in double precision on the CPU. Communication is
+emulated. Patches are cut from the rendered frame, held back for $d$ steps, or
+for $d_t$ steps from~\eqref{eq:link-delay} on the capacity-limited link, and
+passed to the server-side code.

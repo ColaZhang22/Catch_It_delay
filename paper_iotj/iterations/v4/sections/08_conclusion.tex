@@ -1,0 +1,26 @@
+%==============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+%==============================================================================
+
+This article presented an uplink-only edge--cloud system for robotic catching
+in which the control policy runs on a remote server. On the robot, a small
+selector ranks the image patches in every frame, and a threshold on the
+cumulative mass sets how many raw RGB-D patches are sent. Since the selector is
+trained on pixel shares, this threshold is, at the optimum of the training
+loss, a lower bound on the expected fraction of the object that reaches the
+server, and the entropy bound of
+Corollary~\ref{cor:budget} explains why a fixed number of patches is
+insufficient for frames with high entropy. The server combines a measurement
+network for variable-size patch sets with a physics-based filter, which also
+compensates for the uplink delay. In the closed-loop experiments, the payload
+was reduced by a factor of 107 relative to the full frame with no
+statistically detectable change in the success rate, and the fixed one-patch budget
+was the only selector configuration significantly worse than full-frame
+transmission (9.3 points). With prediction, a 40-ms delay had no measurable
+effect. At 120~ms, prediction retained 18 points more than the equally delayed
+true state, and the remaining position error was concentrated in the blind
+interval after release and around contact. In future work, we will evaluate
+the system on hardware with real depth noise, test it on links with jitter and packet loss
+where the payload determines the serialization delay, and reduce the remaining
+gap at contact by fine-tuning on closed-loop data.

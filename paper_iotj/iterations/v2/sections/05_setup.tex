@@ -1,0 +1,79 @@
+%==============================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+%==============================================================================
+
+\subsection{Simulator and Task}
+
+We use the dexterous-catching environment of~\cite{zhang2025catchit}, built on
+MuJoCo~\cite{todorov2012mujoco}, with its released privileged policy as
+$\pi_T$. An episode lasts 2.5~s (63 control steps). Throw velocity, release
+position, damping and gravity are randomized per episode; object shape and
+size are drawn when an environment is constructed. A head RGB-D camera with a
+$58^\circ$ vertical field of view, fixed to the mobile base, renders
+$224\times224$ frames; simulated depth is exact up to 1~mm quantization. At
+the release distance of about 2.5~m the object covers about 16 pixels, a
+$4\times4$ box.
+
+\subsection{Training Data}
+
+A generator places the object at a random time along trajectories drawn from
+the throw distribution and poses the robot with configurations taken from
+policy rollouts, which covers the hand approaching and occluding the object.
+It renders RGB-D frames and computes per-patch object pixel counts from the
+segmentation. The training set has 160{,}000 frames from ten construction seeds
+(40 object instances); the validation set has 16{,}000 frames from a held-out
+construction seed whose four objects are also used in closed-loop evaluation
+and never appear in training. The object is visible in 73.8\% of frames.
+
+\subsection{Evaluation Protocol}
+
+Each closed-loop configuration runs the same 300 test episodes (four parallel
+environments, construction seed of the validation set). Every episode draws its
+throw, controller gains and gravity from its own seed, so outcomes can be
+paired across configurations; a residual dependence on the order in which
+configurations run is discussed in Section~\ref{sec:discussion}. Test
+seeds start at 100{,}000 and were used for no design decision; all debugging
+and the design of the filter used a disjoint development range, and the
+in-hand offset was estimated on a third disjoint range. An episode is a
+\emph{success} if the hand touched the object and the episode ended without the
+object falling or the base colliding. We report Wilson 95\%
+intervals~\cite{wilson1927} and compare configurations with the exact McNemar
+test on paired per-episode outcomes~\cite{mcnemar1947}. With 300 episodes, the
+standard error of a success rate near 0.8 is about 2.3 points, so differences
+below roughly 6--7 points are not resolvable; we state this wherever it
+matters.
+
+\subsection{Compared Configurations}
+
+All visual configurations share the same measurement network, filter and
+policy and differ only in which patches reach the server.
+\begin{itemize}
+\item \emph{Teacher}: the policy with the true object state, no communication.
+\item \emph{Full frame}: all 196 patches.
+\item \emph{Oracle}: exactly the patches that hold object pixels (selector
+      ceiling, $\bar K=2.12$).
+\item \emph{Fixed $K$}: the selector's top-$K$ patches, $K\in\{1,2,4,8\}$.
+\item \emph{Adaptive $K(\tau)$}: rule~\eqref{eq:budget},
+      $\tau\in\{0.8,0.9,0.95,0.99\}$.
+\item \emph{Random 16}: 16 uniformly random patches (selector floor).
+\end{itemize}
+The \emph{proposed} system is adaptive $K(0.95)$ without any downlink. For
+comparison, the fixed and the other adaptive rows were run with a
+\emph{downlink prior}: the server projects the filter's one-step prediction
+into the image and sends it to the robot as a Gaussian map on the selector's
+fifth channel (the selector was trained with this channel present in 55\% of
+samples). Section~\ref{sec:res-prior} shows that this feedback does not change
+success; the comparison between budgets is therefore unaffected.
+
+\subsection{Implementation Details}
+
+Both networks are implemented in PyTorch and trained on a single laptop GPU
+with 8~GB of memory. The measurement network is trained with AdamW (learning
+rate $5\times10^{-4}$, weight decay $10^{-4}$, one-cycle schedule, batch 256)
+for up to 40 epochs with early stopping on validation loss. The selector is
+trained with a learning rate of $2\times10^{-3}$ and batch 512 for 30 epochs,
+keeping the epoch with the lowest validation cross-entropy. The filter runs in
+double precision on the CPU. Communication is emulated: patches are cut from
+the rendered frame, delayed in a first-in-first-out queue of length $d$, and
+handed to the server-side code.

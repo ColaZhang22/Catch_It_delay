@@ -1,0 +1,108 @@
+%==============================================================================
+\section{System Model and Problem Formulation}
+\label{sec:system}
+%==============================================================================
+
+\subsection{Robot, Task and Control Loop}
+
+The robot is a mobile manipulator with an omnidirectional base, a six-degree-of-freedom
+arm and a multi-fingered hand~\cite{zhang2025catchit}. An object is held still
+by a thrower for 0.5--0.75~s and then thrown toward the robot, which must catch
+it with the hand. Control runs at a period $\Delta=40$~ms. At step $t$ the
+policy observes the state
+\begin{equation}
+s_t = \big[\,s^{\mathrm{p}}_t;\ s^{\mathrm{o}}_t\,\big]\in\R^{30},
+\label{eq:state}
+\end{equation}
+where $s^{\mathrm{p}}_t\in\R^{24}$ is proprioception (base velocity, end-effector
+pose and velocity, hand joints) and $s^{\mathrm{o}}_t\in\R^{6}$ is the object's
+position and velocity in the arm-base frame, and outputs an action
+$a_t\in\R^{18}$ (base 2, arm 4, hand 12). The policy $\pi_T$ was trained by
+reinforcement learning with the true $s^{\mathrm{o}}_t$~\cite{zhang2025catchit};
+we keep it frozen throughout. Replacing $s^{\mathrm{o}}_t$ by a remote estimate
+$\hat s^{\mathrm{o}}_t$ therefore isolates the effect of sensing and
+communication: any loss in success is caused by the estimate.
+
+During flight the object follows ballistic motion with linear damping,
+\begin{equation}
+\dot p = v,\qquad \dot v = -g\,e_z - k\,v ,
+\label{eq:dynamics}
+\end{equation}
+where $p,v\in\R^3$ are world-frame position and velocity, $g$ is gravity and
+$k$ a damping rate. In the simulator $k$ varies per object in $[0.14,0.57]$~s$^{-1}$
+and $g$ per episode in $9.81\pm0.5$~m/s$^2$; both are unknown to the server.
+
+\subsection{Sensing and Communication Model}
+
+A head-mounted RGB-D camera produces $224\times224$ frames at the control rate.
+The image is divided into $N=196$ non-overlapping patches of $P\times P=16\times16$
+pixels on a $14\times14$ grid. A transmitted patch consists of its 8-bit RGB
+values, its 16-bit depth values in millimeters and a one-byte grid index:
+\begin{equation}
+b_{\mathrm{p}} = 16\cdot16\cdot3 + 16\cdot16\cdot2 + 1 = 1{,}281~\text{B}.
+\end{equation}
+If the robot sends $K_t\in\{0,\dots,N\}$ patches at step $t$, the uplink payload is
+\begin{equation}
+B_t = b_{\mathrm{p}}K_t + b_{\mathrm{s}},
+\qquad b_{\mathrm{s}} = 108~\text{B},
+\label{eq:payload}
+\end{equation}
+where $b_{\mathrm{s}}$ carries proprioception and base odometry as 27 single-precision
+numbers. The full frame corresponds to $K_t=N$, i.e., 251{,}184~B.
+Over a link of capacity $C$, the serialization time of one frame is
+$8B_t/C$; Table~\ref{tab:payload} shows that full frames cannot be serialized
+within one control period below about 50~Mb/s, which is the regime this paper
+targets.
+
+\begin{table}[t]
+\caption{Uplink payload per frame and serialization time at three link
+capacities (analytic, from~\eqref{eq:payload}). One control period is 40~ms.}
+\label{tab:payload}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrrr}
+\toprule
+& Payload & Rate @25\,Hz & \multicolumn{3}{c}{Serialization (ms)} \\
+\cmidrule(lr){4-6}
+Transmission & (B) & (Mb/s) & 1\,Mb/s & 10\,Mb/s & 50\,Mb/s \\
+\midrule
+Full RGB-D frame ($K{=}196$) & 251{,}184 & 50.2 & 2009 & 201 & 40.2 \\
+Fixed $K{=}4$                & 5{,}232   & 1.05 & 41.9 & 4.2 & 0.8 \\
+Proposed, mean ($\bar K{=}1.84$) & 2{,}459 & 0.49 & 19.7 & 2.0 & 0.4 \\
+Proposed, cap ($K_{\max}{=}16$)  & 20{,}604 & 4.12 & 165 & 16.5 & 3.3 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\emph{Delay model.} Each frame's packet, consisting of the patches, the camera
+pose and the wrist pose at capture time, reaches the server $d$ control steps
+after capture, $d\in\{0,1,2,3\}$ (0--120~ms one-way). Packets arrive in order
+and are not lost. Following the convention of the simulator's observation-delay
+model, which delays only the object observation, proprioception used by the
+policy is not delayed. This isolates the effect of delaying the visual channel;
+we return to this assumption in Section~\ref{sec:discussion}.
+
+\subsection{Problem Formulation}
+
+Let the success rate $\SR$ be the probability that an episode succeeds,
+taken over the distribution of throws, objects and initial conditions. The design goal is
+\begin{equation}
+\min\ \E[B_t]
+\quad\text{s.t.}\quad
+\SR \geq \SR_{\mathrm{ref}} - \epsilon ,
+\label{eq:problem}
+\end{equation}
+where $\SR_{\mathrm{ref}}$ is the success rate obtained when the full frame is
+transmitted without delay, subject to two architectural constraints: (C1) the
+robot keeps no state across frames and receives no information from the server
+other than the action; and (C2) the robot's per-frame computation is bounded by
+that of a small convolutional network. Constraint (C1) rules out designs in
+which the server steers the robot's camera stream, and keeps the robot simple
+and its behavior independent of downlink conditions. Problem~\eqref{eq:problem}
+is not solved directly. The method below exposes a single threshold $\tau$ that
+trades the expected number of patches against the fraction of the object that
+reaches the server (Proposition~\ref{prop:calib}), and $\tau$ is chosen on
+validation data.

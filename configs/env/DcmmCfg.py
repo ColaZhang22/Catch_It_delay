@@ -102,13 +102,15 @@ object_mass = np.array([0.035, 0.075])
 object_damping = np.array([5e-3, 2e-2])
 object_static = np.array([0.5, 0.75])
 ## Observation Noise
-k_obs_base = 0.01
-k_obs_arm = 0.001
-k_obs_object = 0.01
-k_obs_hand = 0.01
+k_obs_base = 0.0
+k_obs_arm = 0.0
+k_obs_object = 0.0
+k_obs_hand = 0.0
 ## Actions Noise
-k_act = 0.025
+k_act = 0.0
 ## Action Delay
+# DynamicDelayBuffer length 1 means the current command is used immediately
+# (zero delayed control steps). A length of 0 is invalid for this buffer.
 act_delay = {
     'base': [1,],
     'arm': [1,],

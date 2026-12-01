@@ -1,0 +1,93 @@
+%==============================================================================
+\section{Related Work}
+\label{sec:related}
+%==============================================================================
+
+\subsection{Device--Edge Collaborative Inference and Task-Oriented Communication}
+
+Collaborative inference splits a deep network between a device and a server so
+that the device sends an intermediate feature instead of the raw
+input~\cite{kang2017neurosurgeon,li2020edgeai}. Studies in this journal have
+extended the idea to heterogeneous and dynamic IoT
+deployments~\cite{samikwa2024disnet}, to learning-based partitioning in
+Internet-of-Video-Things networks~\cite{xu2024iovt}, to cooperative feature
+extraction~\cite{ding2022feature}, and to energy-efficient transmission for edge
+inference~\cite{yang2020edgeinference}. Task-oriented communication instead
+learns the transmitted representation for the objective of the receiver, for
+example through an information-bottleneck
+formulation~\cite{shao2022ib,shao2023multidevice,shao2020tradeoff}, through deep
+semantic communication~\cite{xie2021deepsc,gunduz2023beyond}, or for multimodal
+links in cloud--edge--UAV systems~\cite{ren2024uav}. These methods optimize the
+accuracy of a single decision. In our setting, the output of the receiver
+closes a physical control loop. The performance measure is therefore the task
+success rate, consecutive estimates have to be consistent over time, and the
+cost of delay must be modeled.
+
+\subsection{Content-Adaptive Visual Offloading}
+
+Video analytics systems reduce uplink traffic by transmitting only the regions
+that matter. Edge-assisted detection for mobile augmented reality encodes
+regions of interest at a higher quality~\cite{liu2019edgear}, server-driven
+streaming lets the server request high-quality regions in a second
+round~\cite{du2020dds}, and spatial--temporal redundancy suppression divides the
+work between weak cameras and an edge server~\cite{wang2023eva}. Video coding
+for machines treats compression and analysis jointly~\cite{duan2020vcm}. Vision
+Transformers~\cite{dosovitskiy2021vit} are well suited to region selection,
+because they operate on sets of patch tokens and remain usable when some tokens
+are dropped~\cite{rao2021dynamicvit,he2022mae}. EasyViT adapts ViT inference to
+collaborative edge resources~\cite{wen2025easyvit}.
+
+The work most closely related to ours is the attention-aware semantic
+communication scheme for collaborative inference in~\cite{im2024attention}.
+There, a small ViT on the device scores the patches by class-token attention and
+transmits them in descending order of score until their cumulative attention
+reaches a threshold, so the number of patches varies from image to image. A
+min-entropy test on the class posterior computed on the device determines
+whether the image is offloaded at all. Our selection rule has the same
+cumulative-mass form. The two approaches differ in the meaning of the
+distribution and in the use of the transmitted patches. (i) Our selector is
+trained against a physically defined target, the share of the object's pixels
+in each patch. Its optimum is therefore calibrated, and the threshold comes with
+a coverage guarantee (Proposition~\ref{prop:calib}). Attention weights do not
+provide such a guarantee. (ii) An explicit absent class allows the robot to
+transmit nothing when there is no object to localize. (iii) The receiver
+consists of a measurement model followed by a dynamic filter in a closed loop,
+so we evaluate the selection by the catch success rate and analyze its
+interaction with delay. (iv) The model on the device is a convolutional network
+with 36k parameters operating on a $56\times56$ thumbnail, whereas the model
+in~\cite{im2024attention} is a Vision Transformer with millions of parameters
+operating on the full-resolution image.
+
+\subsection{Networked Estimation, Control and Cloud Robotics}
+
+Estimation over unreliable links has a long history. A Kalman filter with
+intermittent observations remains stable only above a critical arrival
+rate~\cite{sinopoli2004kalman}. The age of information quantifies the freshness
+of remotely held state~\cite{kaul2012aoi}, and scheduling methods for remote
+estimation based on it have been developed for IoT sensing~\cite{hakansson2022aoi}.
+A recent review covers wireless networked control from the communication
+perspective~\cite{wang2024wncs}, and semantic communication--control co-design
+has been proposed for correlated dynamical systems~\cite{girgis2024semantic}.
+Prediction is commonly used to counter delay, for example in IoT-based building
+control~\cite{li2025prediction} and in teleoperation under communication
+latency~\cite{liu2026teleop}. In cloud robotics, platforms such as
+FogROS2~\cite{ichnowski2023fogros2} make offloading practical, and
+resource-aware schemes determine when to offload
+estimation~\cite{spatharakis2023resource} or
+computation~\cite{bharti2022corol,ma2022iiotvisual}. In these works, the
+measurement is taken as given. In our system, the measurement is computed from
+a variable amount of transmitted image content, and we study how the content
+budget, the physical model and the delay interact.
+
+\subsection{Robotic Catching}
+
+Classical catching systems detect the ball on board with high-rate stereo
+vision and fit its trajectory with a physical model before planning the
+interception~\cite{baeuml2010catching,birbach2011realtime,kim2014catching}.
+More recent work trains catching policies for a mobile manipulator with a
+dexterous hand in simulation from privileged state~\cite{zhang2025catchit},
+similar to the privileged teacher policies used elsewhere in robot
+learning~\cite{lee2020quadruped}. We keep such a policy frozen and study how to
+drive it from a remote camera stream under bandwidth and delay constraints. Our
+physics-based filter follows the classical systems, but it runs on the server
+and processes learned measurements of varying quality.
